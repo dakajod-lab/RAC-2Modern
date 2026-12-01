@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "aurelia-look",
+  "name": "Aurelia: modern look",
+  "version": "0.1.0",
+  "author": "dakajod-lab",
+  "description": "Materials for Aurelia, the new city planet of RAC-2Modern: glossy porcelain, brass, glass, foliage, water and glowing lanterns under OpenRAC's Enhanced graphics. Touches only Aurelia's own textures.",
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/dakajod-lab/RAC-2Modern/tree/main/aurelia",
+  "type": "script",
+  "api": "1.1",
+  "scripts": [
+    "main.luau"
+  ],
+  "games": {
+    "rac1": [
+      "pal",
+      "pal1",
+      "ntsc",
+      "jp"
+    ]
+  },
+  "assets": "assets",
+  "multiplayer": "cosmetic"
+}

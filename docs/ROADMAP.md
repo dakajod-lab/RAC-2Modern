@@ -33,6 +33,19 @@ OpenRAC's numbers and names for Going Commando's levels
 | 5 Feltzin System | 12 Todano | 19 Grelbin | 30 Insomniac Museum |
 | 6 Notak | 13 Boldan | 20 Yeedil | |
 
+## Aurelia, alongside
+
+[Aurelia](../aurelia/README.md) is a new level, made from scratch for the first *Ratchet & Clank*,
+because OpenRAC can add planets only there for now. It is also a test of this repository's tools:
+generated models, layout rules checked by tests, and a material catalog for Enhanced graphics.
+
+| | Step | Status |
+|---|---|---|
+| A1 | Blockout: layout, both routes, the platinum bolt, previews, tests | this pull request |
+| A2 | Built in OpenRAC Editor on Aridia, played and tuned ([BUILD.md](../aurelia/BUILD.md)) | next |
+| A3 | Art pass: modelled buildings, foliage, finer textures, placed lights | after A2 |
+| A4 | Moved to Going Commando, with a real platinum bolt, once OpenRAC can add planets there | waiting on OpenRAC |
+
 ## Art
 
 Materials, lighting, generated textures and geometry processing can be made by scripts in this

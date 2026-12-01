@@ -1,0 +1,340 @@
+{
+  "about": "Aurelia's gameplay objects, in the game's axes (z up, about a metre a unit). The origin is the middle of the landing pad: move everything by (the template ship's position - pad) at build time. Roles name what a class must do; the build picks one the template level has.",
+  "pad": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "ratchet_start": {
+    "position": [
+      5.0,
+      -3.0,
+      0.0
+    ],
+    "yaw": 0.0
+  },
+  "platinum_bolt": {
+    "position": [
+      205.0,
+      0.0,
+      7.8
+    ],
+    "role": "gold bolt",
+    "skin": "aurelia/models/platinum_bolt.glb"
+  },
+  "bolt_crates": [
+    {
+      "position": [
+        82,
+        26,
+        3.0
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        104,
+        22,
+        6.0
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        128,
+        52.25,
+        11.0
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        143,
+        34,
+        20.0
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        205,
+        38.5,
+        20.5
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        205,
+        17,
+        15.0
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        80,
+        -38,
+        -8.0
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        115,
+        -40,
+        -8.0
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        185,
+        -45,
+        -8.0
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        189,
+        -35.5,
+        -1.0
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        212,
+        -30,
+        6.0
+      ],
+      "route": "undercity"
+    }
+  ],
+  "ammo_crates": [
+    {
+      "position": [
+        52.0,
+        -8.0,
+        0.0
+      ],
+      "route": "plaza"
+    },
+    {
+      "position": [
+        114.0,
+        26.0,
+        6.0
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        140.0,
+        -37.0,
+        -8.0
+      ],
+      "route": "undercity"
+    }
+  ],
+  "enemies": [
+    {
+      "role": "ground",
+      "position": [
+        86.0,
+        22.0,
+        3.0
+      ],
+      "yaw": 180.0,
+      "route": "skyway"
+    },
+    {
+      "role": "ground",
+      "position": [
+        145.0,
+        36.0,
+        20.0
+      ],
+      "yaw": 180.0,
+      "route": "skyway"
+    },
+    {
+      "role": "flying",
+      "position": [
+        165.0,
+        36.0,
+        26.0
+      ],
+      "yaw": 180.0,
+      "route": "skyway"
+    },
+    {
+      "role": "ground",
+      "position": [
+        90.0,
+        -39.0,
+        -8.0
+      ],
+      "yaw": 180.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ground",
+      "position": [
+        108.0,
+        -37.0,
+        -8.0
+      ],
+      "yaw": 180.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ground",
+      "position": [
+        128.0,
+        -41.0,
+        -8.0
+      ],
+      "yaw": 180.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ground",
+      "position": [
+        181.0,
+        -44.0,
+        -8.0
+      ],
+      "yaw": 270.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ranged",
+      "position": [
+        190.0,
+        -34.5,
+        -1.0
+      ],
+      "yaw": 180.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ranged",
+      "position": [
+        212.0,
+        -28.0,
+        6.0
+      ],
+      "yaw": 270.0,
+      "route": "undercity"
+    }
+  ],
+  "props": [
+    {
+      "model": "aurelia/models/hover_car.glb",
+      "position": [
+        100.0,
+        -54.0,
+        -4.0
+      ],
+      "yaw": 0.0,
+      "move": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 40.0,
+        "speed": 0.35,
+        "phase": 0.0
+      }
+    },
+    {
+      "model": "aurelia/models/hover_car.glb",
+      "position": [
+        110.0,
+        -57.0,
+        -2.5
+      ],
+      "yaw": 180.0,
+      "move": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 40.0,
+        "speed": 0.3,
+        "phase": 2.0
+      }
+    },
+    {
+      "model": "aurelia/models/hover_car.glb",
+      "position": [
+        135.0,
+        70.0,
+        30.0
+      ],
+      "yaw": 0.0,
+      "move": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 90.0,
+        "speed": 0.2,
+        "phase": 1.0
+      }
+    },
+    {
+      "model": "aurelia/models/hover_car.glb",
+      "position": [
+        20.0,
+        40.0,
+        24.0
+      ],
+      "yaw": 90.0,
+      "move": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "distance": 60.0,
+        "speed": 0.25,
+        "phase": 0.5
+      }
+    }
+  ],
+  "planet": {
+    "name": "Aurelia",
+    "flight_picture": "aurelia/textures/flight_picture.png"
+  },
+  "routes": {
+    "skyway": [
+      "plaza",
+      "north courtyard",
+      "terrace 1",
+      "terrace 2",
+      "Sun Tower ramp (two gaps)",
+      "east landing",
+      "five solar sails",
+      "sky bridge",
+      "lookout",
+      "balcony",
+      "drop into the garden"
+    ],
+    "undercity": [
+      "plaza",
+      "ramp down to the canal",
+      "canal market",
+      "four hover platforms",
+      "quay",
+      "pump station ramps",
+      "top deck",
+      "bridge into the garden"
+    ]
+  }
+}
