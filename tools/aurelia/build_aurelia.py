@@ -62,9 +62,23 @@ TEMPLATE_LEVELS = range(19)  # Ratchet & Clank's levels 0 to 18: the rules match
 
 
 def placements() -> dict:
-    """The gameplay objects. Roles, not class numbers: the build picks a class the template has."""
-    sky = [(82, 26, 3.0), (104, 22, 6.0), (128, 52.25, 11.0), (143, 34, 20.0), (205, 38.5, 20.5), (205, 17, 15.0)]
-    low = [(80, -38, -8.0), (115, -40, -8.0), (185, -45, -8.0), (189, -35.5, -1.0), (212, -30, 6.0)]
+    """The gameplay objects. Roles, not class numbers: the build picks a class the template has.
+    Objects on the routes' floors are placed by the floor's name, so they follow the layout."""
+    def on(name, dx=0.0, dy=0.0, dz=0.0):
+        x, y, z = layout.floor(name)
+        return [round(x + dx, 3), round(y + dy, 3), round(z + dz, 3)]
+
+    deck = layout.BRIDGE[5]
+    sky = [[82.0, 26.0, 3.0], [104.0, 22.0, 6.0], [round(v, 3) for v in layout.spiral_point(90.0)],
+           on("east landing", -2, -2), on("roof 3"), on("roof 6"), on("roof 9"), on("roof 11", -3), on("roof 14"),
+           on("roof 16"), [330.0, 55.0, deck], [330.0, 17.0, 15.0]]
+    low = [[80.0, -38.0, -8.0], [115.0, -40.0, -8.0], [185.0, -45.0, -8.0], on("warehouse 3"), on("warehouse 5"),
+           on("warehouse 7"), on("warehouse 9"), on("warehouse 11", 3), [300.0, -45.0, -8.0], [314.0, -35.5, -1.0],
+           [337.0, -30.0, 6.0]]
+
+    def enemy(role, position, yaw, route):
+        return {"role": role, "position": [float(v) for v in position], "yaw": float(yaw), "route": route}
+
     return {
         "about": "Aurelia's gameplay objects, in the game's axes (z up, about a metre a unit). The origin is the "
                  "middle of the landing pad: move everything by (the template ship's position - pad) at build "
@@ -73,37 +87,59 @@ def placements() -> dict:
         "ratchet_start": {"position": [5.0, -3.0, 0.0], "yaw": 0.0},
         "platinum_bolt": {"position": list(layout.BOLT), "role": "gold bolt",
                           "skin": "aurelia/models/platinum_bolt.glb"},
-        "bolt_crates": [{"position": list(p), "route": "skyway"} for p in sky]
-                       + [{"position": list(p), "route": "undercity"} for p in low],
+        "bolt_crates": [{"position": p, "route": "skyway"} for p in sky]
+                       + [{"position": p, "route": "undercity"} for p in low],
         "ammo_crates": [{"position": [52.0, -8.0, 0.0], "route": "plaza"},
                         {"position": [114.0, 26.0, 6.0], "route": "skyway"},
-                        {"position": [140.0, -37.0, -8.0], "route": "undercity"}],
+                        {"position": on("roof 4", -4), "route": "skyway"},
+                        {"position": on("roof 13", 3), "route": "skyway"},
+                        {"position": [140.0, -37.0, -8.0], "route": "undercity"},
+                        {"position": on("warehouse 6", -3), "route": "undercity"},
+                        {"position": on("warehouse 12"), "route": "undercity"}],
         "enemies": [
-            {"role": "ground", "position": [86.0, 22.0, 3.0], "yaw": 180.0, "route": "skyway"},
-            {"role": "ground", "position": [145.0, 36.0, 20.0], "yaw": 180.0, "route": "skyway"},
-            {"role": "flying", "position": [165.0, 36.0, 26.0], "yaw": 180.0, "route": "skyway"},
-            {"role": "ground", "position": [90.0, -39.0, -8.0], "yaw": 180.0, "route": "undercity"},
-            {"role": "ground", "position": [108.0, -37.0, -8.0], "yaw": 180.0, "route": "undercity"},
-            {"role": "ground", "position": [128.0, -41.0, -8.0], "yaw": 180.0, "route": "undercity"},
-            {"role": "ground", "position": [181.0, -44.0, -8.0], "yaw": 270.0, "route": "undercity"},
-            {"role": "ranged", "position": [190.0, -34.5, -1.0], "yaw": 180.0, "route": "undercity"},
-            {"role": "ranged", "position": [212.0, -28.0, 6.0], "yaw": 270.0, "route": "undercity"},
+            enemy("ground", (86, 22, 3.0), 180, "skyway"),
+            enemy("ground", on("east landing", 2), 180, "skyway"),
+            enemy("flying", on("roof 2", dz=5), 225, "skyway"),
+            enemy("ground", on("roof 4", 3), 270, "skyway"),
+            enemy("ground", on("roof 8"), 270, "skyway"),
+            enemy("ranged", on("roof 11", 3), 180, "skyway"),
+            enemy("flying", on("hover pad 2", dz=5), 180, "skyway"),
+            enemy("ground", on("roof 15"), 90, "skyway"),
+            enemy("ranged", on("roof 17"), 180, "skyway"),
+            enemy("flying", on("sail 3", dz=5), 180, "skyway"),
+            enemy("ground", (90, -39, -8.0), 180, "undercity"),
+            enemy("ground", (108, -37, -8.0), 180, "undercity"),
+            enemy("ground", (128, -41, -8.0), 180, "undercity"),
+            enemy("ground", (181, -44, -8.0), 180, "undercity"),
+            enemy("ground", on("warehouse 2"), 180, "undercity"),
+            enemy("ground", on("warehouse 4"), 90, "undercity"),
+            enemy("ranged", on("warehouse 6", 3), 180, "undercity"),
+            enemy("ground", on("warehouse 8"), 270, "undercity"),
+            enemy("ground", on("warehouse 11"), 90, "undercity"),
+            enemy("ranged", on("warehouse 13"), 0, "undercity"),
+            enemy("ground", (306, -48, -8.0), 180, "undercity"),
+            enemy("ranged", (315, -34.5, -1.0), 180, "undercity"),
+            enemy("ranged", (337, -28, 6.0), 270, "undercity"),
         ],
         "props": [
             {"model": "aurelia/models/hover_car.glb", "position": [100.0, -54.0, -4.0], "yaw": 0.0,
              "move": {"axis": [1, 0, 0], "distance": 40.0, "speed": 0.35, "phase": 0.0}},
             {"model": "aurelia/models/hover_car.glb", "position": [110.0, -57.0, -2.5], "yaw": 180.0,
              "move": {"axis": [1, 0, 0], "distance": 40.0, "speed": 0.3, "phase": 2.0}},
-            {"model": "aurelia/models/hover_car.glb", "position": [135.0, 70.0, 30.0], "yaw": 0.0,
+            {"model": "aurelia/models/hover_car.glb", "position": [268.0, -92.0, 6.0], "yaw": 0.0,
+             "move": {"axis": [1, 0, 0], "distance": 60.0, "speed": 0.25, "phase": 1.0}},
+            {"model": "aurelia/models/hover_car.glb", "position": [200.0, 132.0, 33.0], "yaw": 0.0,
              "move": {"axis": [1, 0, 0], "distance": 90.0, "speed": 0.2, "phase": 1.0}},
-            {"model": "aurelia/models/hover_car.glb", "position": [20.0, 40.0, 24.0], "yaw": 90.0,
-             "move": {"axis": [0, 1, 0], "distance": 60.0, "speed": 0.25, "phase": 0.5}},
+            {"model": "aurelia/models/hover_car.glb", "position": [300.0, 80.0, 34.0], "yaw": 90.0,
+             "move": {"axis": [0, 1, 0], "distance": 50.0, "speed": 0.25, "phase": 0.5}},
         ],
         "planet": {"name": "Aurelia", "flight_picture": "aurelia/textures/flight_picture.png"},
         "routes": {
-            "skyway": ["plaza", "north courtyard", "terrace 1", "terrace 2", "Sun Tower ramp (two gaps)",
-                       "east landing", "five solar sails", "sky bridge", "lookout", "balcony", "drop into the garden"],
+            "skyway": ["plaza", "north courtyard", "terrace 1", "terrace 2", "Sun Tower ramp (three gaps)",
+                       "east landing", "roof district: seventeen roofs, two beams, two hover pads", "five solar sails",
+                       "sky bridge", "lookout", "balcony", "drop into the garden"],
             "undercity": ["plaza", "ramp down to the canal", "canal market", "four hover platforms", "quay",
+                          "harbour: thirteen warehouse roofs, a plank, two hover pads", "pump quay",
                           "pump station ramps", "top deck", "bridge into the garden"],
         },
     }

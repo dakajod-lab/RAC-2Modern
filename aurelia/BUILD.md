@@ -27,9 +27,10 @@ Aurelia's coordinates start at the middle of its landing pad. Read the position 
 landing space, its flight path and its camera volumes stay as they are. The city moves to them.
 
 The game takes collision only at positive coordinates. Aurelia's collision reaches from
-(-12, -70, -16) to (216, 62, 62) around the pad, so the city fits as it is when
-`S.x >= 12`, `S.y >= 70` and `S.z >= 16`. If it does not, turn the whole city about the pad, by 90,
+(-12.2, -96, -16) to (352.2, 150.2, 62) around the pad, so the city fits as it is when
+`S.x >= 13`, `S.y >= 96` and `S.z >= 16`. If it does not, turn the whole city about the pad, by 90,
 180 or 270 degrees about z, until it fits. Turn every placement in `placements.json` the same way.
+If none fits, stop: the ship stands too close to the edge, and the layout needs a change first.
 
 ## 2. Clear the template
 
@@ -54,7 +55,7 @@ Copy `aurelia/models/` into the project as `res://aurelia/`. Then, placed at `S`
 | `aurelia_city.glb` | Collision dock: **Add a static glTF model to the level** (under `Game/StaticAssets`) | on (`rc1_static_collision`: mesh) |
 | `aurelia_decor.glb` | the same | off |
 | `aurelia_skyline.glb` | the same | off |
-| `hover_car.glb`, four times | Collision dock: **Add a spinning glTF prop to the level** (under `Game/AnimatedAssets`) | none |
+| `hover_car.glb`, five times | Collision dock: **Add a spinning glTF prop to the level** (under `Game/AnimatedAssets`) | none |
 
 The same from a shell, in your OpenRAC checkout (`<editor>` is the editor's folder):
 

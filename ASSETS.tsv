@@ -17,6 +17,8 @@ aurelia/textures/source/platinum.png	procedural	RAC-2Modern contributors	GPL-3.0
 aurelia/textures/source/porcelain.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
 aurelia/textures/source/solar.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
 aurelia/textures/source/water.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+docs/images/aurelia-harbour.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/preview.py
 docs/images/aurelia-map.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/preview.py
 docs/images/aurelia-overview.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/preview.py
 docs/images/aurelia-plaza.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/preview.py
+docs/images/aurelia-roofs.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/preview.py

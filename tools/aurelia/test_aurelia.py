@@ -96,6 +96,36 @@ def floor_under(triangles: np.ndarray, x: float, y: float, z: float):
     return float(origin[2] - t[nearest]), normal / np.linalg.norm(normal)
 
 
+def segment_blocked(triangles: np.ndarray, p, q) -> bool:
+    """Whether the straight line from p to q passes through any of the triangles."""
+    p, q = np.asarray(p, float), np.asarray(q, float)
+    d = q - p
+    v0, v1, v2 = triangles[:, 0], triangles[:, 1], triangles[:, 2]
+    e1, e2 = v1 - v0, v2 - v0
+    h = np.cross(d, e2)
+    det = np.einsum("ij,ij->i", e1, h)
+    ok = np.abs(det) > 1e-9
+    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+    sv = p - v0
+    u = np.einsum("ij,ij->i", sv, h) * inv
+    qv = np.cross(sv, e1)
+    v = (qv @ d) * inv
+    t = np.einsum("ij,ij->i", e2, qv) * inv
+    return bool((ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-6) & (t < 1 - 1e-6)).any())
+
+
+def closest(rect, point):
+    """The point of an axis-aligned rectangle (x0, x1, y0, y1) nearest to point (x, y)."""
+    x0, x1, y0, y1 = rect
+    return (min(max(point[0], x0), x1), min(max(point[1], y0), y1))
+
+
+def city_triangles() -> np.ndarray:
+    b = Builder()
+    layout.city(b)
+    return np.array([t for _, t, _ in b.triangles()])
+
+
 class Files(unittest.TestCase):
     def test_models_read_back(self):
         for path in sorted((ROOT / "aurelia" / "models").glob("*.glb")):
@@ -176,6 +206,30 @@ class Routes(unittest.TestCase):
 
     def test_undercity_jumps(self):
         self.check_jumps(layout.UNDERCITY_JUMPS)
+
+    def test_jumps_are_clear(self):
+        """Nothing stands in the way of a jump: the line between two neighbouring floors, a little
+        above them, crosses no wall."""
+        tris = city_triangles()
+        for jumps in (layout.SKYWAY_JUMPS, layout.UNDERCITY_JUMPS):
+            for (name_a, *a), (name_b, *b) in zip(jumps, jumps[1:]):
+                with self.subTest(jump=f"{name_a} to {name_b}"):
+                    ca = ((a[0] + a[1]) / 2, (a[2] + a[3]) / 2)
+                    cb = ((b[0] + b[1]) / 2, (b[2] + b[3]) / 2)
+                    pa, pb = closest(a[:4], cb), closest(b[:4], ca)
+                    for lift in (0.6, 1.2, 1.8):
+                        start = (pa[0], pa[1], a[4] + lift)
+                        end = (pb[0], pb[1], b[4] + lift)
+                        self.assertFalse(segment_blocked(tris, start, end), f"blocked {lift} above the floor")
+
+    def test_the_way_back_is_clear(self):
+        """From under the garden's north-west gap, along the courtyard to the plaza and the pad."""
+        tris = city_triangles()
+        walk = [(322.0, 17.0), (300.0, 17.0), (66.0, 17.0), (62.0, 10.0), (40.0, 0.0), (6.0, -2.0)]
+        for (x0, y0), (x1, y1) in zip(walk, walk[1:]):
+            with self.subTest(leg=((x0, y0), (x1, y1))):
+                for lift in (0.6, 1.2):
+                    self.assertFalse(segment_blocked(tris, (x0, y0, lift), (x1, y1, lift)))
 
     def test_ramps_are_walkable(self):
         for name, start, end, width in layout.RAMPS:

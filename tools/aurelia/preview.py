@@ -4,9 +4,12 @@
 
     python3 tools/aurelia/preview.py [--out docs/images]
 
-aurelia-overview.png  the city from the south-west, in the evening light
+aurelia-overview.png  the city from the south, in the evening light
 aurelia-plaza.png     from the landing pad, at Ratchet's height
-aurelia-map.png       from above, with both routes, the start and the bolt
+aurelia-roofs.png     from behind the east landing, over the first roofs to jump
+aurelia-harbour.png   from above the quay, over the warehouse roofs
+aurelia-map.png       from above: both routes (gold high, green low), enemies (red; a ring flies),
+                      bolt crates (amber), ammo crates (blue), the start (white) and the bolt
 
 Each material is drawn in its texture's average colour times the baked light of its face, as the
 classic renderer would show the blockout; the modern look is OpenRAC's to draw.
@@ -126,11 +129,11 @@ def perspective(tris, cols, eye, target, size=(1280, 720), fov=50.0, fog=900.0):
     return image
 
 
-def top_down(tris, cols, x0=-20, x1=232, y0=-74, y1=68, scale=4.0):
+def top_down(tris, cols, x0=-20, x1=362, y0=-100, y1=156, scale=3.0, ceiling=50):
     w, h = int((x1 - x0) * scale), int((y1 - y0) * scale)
     sx = (tris[..., 0] - x0) * scale
     sy = (y1 - tris[..., 1]) * scale
-    keep = (tris[..., 2].max(axis=1) < 40)  # leave out tower tops, so the routes show
+    keep = tris[..., 2].max(axis=1) < ceiling  # leave out the tall towers, so the routes show
     image = np.ones((h, w, 3)) * np.array([0.16, 0.36, 0.44])
     zbuf = np.full((h, w), -1e9)
     rasterize(np.stack([sx, sy], axis=-1)[keep], tris[..., 2][keep], cols[keep], image, zbuf)
@@ -141,7 +144,25 @@ def to_png(image, path):
     Image.fromarray(np.round(np.clip(image, 0, 1) * 255).astype(np.uint8), "RGB").save(path, optimize=True)
 
 
+def centre(jump):
+    _, x0, x1, y0, y1, _ = jump
+    return ((x0 + x1) / 2, (y0 + y1) / 2)
+
+
+def routes():
+    """Both routes as lines across the map, from the layout's own jumps, ramps and spiral."""
+    sky = [(5, -3), (40, 0), (62, 12), (66, 24), (76, 24), (90, 24), (98, 24), (115.5, 30), (115.5, 40)]
+    sky += [layout.spiral_point(a)[:2] for a in range(0, int(abs(layout.SPIRAL["sweep"])) + 1, 15)]
+    sky += [centre(j) for j in layout.SKYWAY_JUMPS]
+    sky += [layout.LOOKOUT, (layout.LOOKOUT[0], 18), (layout.BOLT[0], layout.BOLT[1] + 4)]
+    low = [(5, -3), (40, 0), (56, -10), (62, -14), (62, -34), (75, -39), (148, -39)]
+    low += [centre(j) for j in layout.UNDERCITY_JUMPS[1:]]
+    low += [(312, -53), (312, -37), (317, -34), (333, -34), (337, -30), (336, -16), (331, -4)]
+    return sky, low
+
+
 def route_map(tris, cols, path):
+    import build_aurelia
     image, (x0, y1, scale) = top_down(tris, cols)
     pil = Image.fromarray(np.round(np.clip(image, 0, 1) * 255).astype(np.uint8), "RGB")
     draw = ImageDraw.Draw(pil)
@@ -149,15 +170,25 @@ def route_map(tris, cols, path):
     def px(x, y):
         return ((x - x0) * scale, (y1 - y) * scale)
 
-    sky_route = [(5, -3), (40, 0), (62, 12), (66, 24), (76, 24), (90, 24), (98, 24), (115.5, 30), (115.5, 40)]
-    sky_route += [layout.spiral_point(s)[:2] for s in range(0, 541, 15)]
-    sky_route += [(143, 36), (152, 36), (158.5, 33), (165, 36), (171.5, 39), (178, 36), (192, 36), (205, 36),
-                  (205, 18), (205, 4)]
-    low_route = [(5, -3), (40, 0), (56, -10), (62, -14), (62, -34), (75, -39), (150, -39), (154, -39),
-                 (160.5, -42), (167, -38.5), (173.5, -41.5), (182, -45), (187, -53), (187, -37), (192, -34),
-                 (208, -34), (211, -30), (211, -16), (206, -4)]
-    draw.line([px(*p) for p in sky_route], fill=(239, 159, 39), width=5)
-    draw.line([px(*p) for p in low_route], fill=(29, 158, 117), width=5)
+    sky, low = routes()
+    draw.line([px(*p) for p in sky], fill=(239, 159, 39), width=4)
+    draw.line([px(*p) for p in low], fill=(29, 158, 117), width=4)
+    places = build_aurelia.placements()
+
+    def square(x, y, colour, r=5):
+        cx, cy = px(x, y)
+        draw.rectangle([cx - r, cy - r, cx + r, cy + r], fill=colour, outline=(40, 30, 20), width=1)
+
+    for crate in places["bolt_crates"]:
+        square(*crate["position"][:2], (216, 160, 70))
+    for crate in places["ammo_crates"]:
+        square(*crate["position"][:2], (70, 170, 200))
+    for enemy in places["enemies"]:
+        cx, cy = px(*enemy["position"][:2])
+        if enemy["role"] == "flying":
+            draw.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], outline=(226, 75, 74), width=3)
+        else:
+            draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=(226, 75, 74), outline=(80, 20, 20), width=1)
     for (x, y), colour in (((5, -3), (255, 255, 255)), (layout.BOLT[:2], (230, 232, 240))):
         cx, cy = px(x, y)
         draw.ellipse([cx - 9, cy - 9, cx + 9, cy + 9], fill=colour, outline=(40, 40, 40), width=2)
@@ -170,12 +201,17 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     tris, cols = scene()
-    to_png(perspective(tris, cols, eye=(40, -150, 200), target=(112, 0, 0), fov=50),
-           args.out / "aurelia-overview.png")
-    to_png(perspective(tris, cols, eye=(6, -2, 1.6), target=(56, 0, 4), fov=70), args.out / "aurelia-plaza.png")
-    route_map(tris, cols, args.out / "aurelia-map.png")
-    for name in ("aurelia-overview.png", "aurelia-plaza.png", "aurelia-map.png"):
+    views = {
+        "aurelia-overview.png": dict(eye=(120, -250, 300), target=(180, 25, 0), fov=52),
+        "aurelia-plaza.png": dict(eye=(6, -2, 1.6), target=(56, 0, 4), fov=70),
+        "aurelia-roofs.png": dict(eye=(146, 20, 33.0), target=(166, 88, 24), fov=62),
+        "aurelia-harbour.png": dict(eye=(186, -40, 6.0), target=(240, -70, -6.0), fov=62),
+    }
+    for name, view in views.items():
+        to_png(perspective(tris, cols, **view), args.out / name)
         print(args.out / name)
+    route_map(tris, cols, args.out / "aurelia-map.png")
+    print(args.out / "aurelia-map.png")
     return 0
 
 

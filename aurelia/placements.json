@@ -15,7 +15,7 @@
   },
   "platinum_bolt": {
     "position": [
-      205.0,
+      330.0,
       0.0,
       7.8
     ],
@@ -25,79 +25,175 @@
   "bolt_crates": [
     {
       "position": [
-        82,
-        26,
+        82.0,
+        26.0,
         3.0
       ],
       "route": "skyway"
     },
     {
       "position": [
-        104,
-        22,
+        104.0,
+        22.0,
         6.0
       ],
       "route": "skyway"
     },
     {
       "position": [
-        128,
+        128.0,
         52.25,
-        11.0
+        10.5
       ],
       "route": "skyway"
     },
     {
       "position": [
-        143,
-        34,
-        20.0
+        141.0,
+        34.0,
+        24.0
       ],
       "route": "skyway"
     },
     {
       "position": [
-        205,
-        38.5,
-        20.5
+        165.0,
+        68.0,
+        25.9
       ],
       "route": "skyway"
     },
     {
       "position": [
-        205,
-        17,
+        191.0,
+        98.0,
+        24.2
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        208.0,
+        130.0,
+        26.5
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        238.0,
+        126.0,
+        25.8
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        267.0,
+        98.0,
+        25.3
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        267.0,
+        70.0,
+        25.3
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        330.0,
+        55.0,
+        24.7
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        330.0,
+        17.0,
         15.0
       ],
       "route": "skyway"
     },
     {
       "position": [
-        80,
-        -38,
+        80.0,
+        -38.0,
         -8.0
       ],
       "route": "undercity"
     },
     {
       "position": [
-        115,
-        -40,
+        115.0,
+        -40.0,
         -8.0
       ],
       "route": "undercity"
     },
     {
       "position": [
-        185,
-        -45,
+        185.0,
+        -45.0,
         -8.0
       ],
       "route": "undercity"
     },
     {
       "position": [
-        189,
+        211.0,
+        -66.0,
+        -6.1
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        224.0,
+        -81.0,
+        -5.4
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        245.0,
+        -66.0,
+        -3.8
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        263.0,
+        -52.0,
+        -3.8
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        268.0,
+        -77.0,
+        -3.8
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        300.0,
+        -45.0,
+        -8.0
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        314.0,
         -35.5,
         -1.0
       ],
@@ -105,8 +201,8 @@
     },
     {
       "position": [
-        212,
-        -30,
+        337.0,
+        -30.0,
         6.0
       ],
       "route": "undercity"
@@ -131,9 +227,41 @@
     },
     {
       "position": [
+        161.0,
+        88.0,
+        25.9
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
+        250.0,
+        98.0,
+        24.4
+      ],
+      "route": "skyway"
+    },
+    {
+      "position": [
         140.0,
         -37.0,
         -8.0
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        240.0,
+        -79.0,
+        -4.5
+      ],
+      "route": "undercity"
+    },
+    {
+      "position": [
+        285.0,
+        -79.0,
+        -2.9
       ],
       "route": "undercity"
     }
@@ -154,7 +282,7 @@
       "position": [
         145.0,
         36.0,
-        20.0
+        24.0
       ],
       "yaw": 180.0,
       "route": "skyway"
@@ -162,9 +290,79 @@
     {
       "role": "flying",
       "position": [
-        165.0,
-        36.0,
+        161.0,
+        54.0,
+        30.2
+      ],
+      "yaw": 225.0,
+      "route": "skyway"
+    },
+    {
+      "role": "ground",
+      "position": [
+        168.0,
+        88.0,
+        25.9
+      ],
+      "yaw": 270.0,
+      "route": "skyway"
+    },
+    {
+      "role": "ground",
+      "position": [
+        195.0,
+        132.0,
+        25.8
+      ],
+      "yaw": 270.0,
+      "route": "skyway"
+    },
+    {
+      "role": "ranged",
+      "position": [
+        244.0,
+        126.0,
+        25.8
+      ],
+      "yaw": 180.0,
+      "route": "skyway"
+    },
+    {
+      "role": "flying",
+      "position": [
+        257.0,
+        100.0,
+        29.8
+      ],
+      "yaw": 180.0,
+      "route": "skyway"
+    },
+    {
+      "role": "ground",
+      "position": [
+        265.0,
+        84.0,
         26.0
+      ],
+      "yaw": 90.0,
+      "route": "skyway"
+    },
+    {
+      "role": "ranged",
+      "position": [
+        267.0,
+        57.0,
+        24.6
+      ],
+      "yaw": 180.0,
+      "route": "skyway"
+    },
+    {
+      "role": "flying",
+      "position": [
+        290.25,
+        55.0,
+        31.5
       ],
       "yaw": 180.0,
       "route": "skyway"
@@ -206,13 +404,83 @@
         -44.0,
         -8.0
       ],
-      "yaw": 270.0,
+      "yaw": 180.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ground",
+      "position": [
+        211.0,
+        -52.0,
+        -6.8
+      ],
+      "yaw": 180.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ground",
+      "position": [
+        211.0,
+        -83.0,
+        -6.1
+      ],
+      "yaw": 90.0,
       "route": "undercity"
     },
     {
       "role": "ranged",
       "position": [
-        190.0,
+        246.0,
+        -79.0,
+        -4.5
+      ],
+      "yaw": 180.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ground",
+      "position": [
+        249.0,
+        -54.0,
+        -4.5
+      ],
+      "yaw": 270.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ground",
+      "position": [
+        265.0,
+        -77.0,
+        -3.8
+      ],
+      "yaw": 90.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ranged",
+      "position": [
+        293.0,
+        -63.5,
+        -2.2
+      ],
+      "yaw": 0.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ground",
+      "position": [
+        306.0,
+        -48.0,
+        -8.0
+      ],
+      "yaw": 180.0,
+      "route": "undercity"
+    },
+    {
+      "role": "ranged",
+      "position": [
+        315.0,
         -34.5,
         -1.0
       ],
@@ -222,7 +490,7 @@
     {
       "role": "ranged",
       "position": [
-        212.0,
+        337.0,
         -28.0,
         6.0
       ],
@@ -272,9 +540,28 @@
     {
       "model": "aurelia/models/hover_car.glb",
       "position": [
-        135.0,
-        70.0,
-        30.0
+        268.0,
+        -92.0,
+        6.0
+      ],
+      "yaw": 0.0,
+      "move": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 60.0,
+        "speed": 0.25,
+        "phase": 1.0
+      }
+    },
+    {
+      "model": "aurelia/models/hover_car.glb",
+      "position": [
+        200.0,
+        132.0,
+        33.0
       ],
       "yaw": 0.0,
       "move": {
@@ -291,9 +578,9 @@
     {
       "model": "aurelia/models/hover_car.glb",
       "position": [
-        20.0,
-        40.0,
-        24.0
+        300.0,
+        80.0,
+        34.0
       ],
       "yaw": 90.0,
       "move": {
@@ -302,7 +589,7 @@
           1,
           0
         ],
-        "distance": 60.0,
+        "distance": 50.0,
         "speed": 0.25,
         "phase": 0.5
       }
@@ -318,8 +605,9 @@
       "north courtyard",
       "terrace 1",
       "terrace 2",
-      "Sun Tower ramp (two gaps)",
+      "Sun Tower ramp (three gaps)",
       "east landing",
+      "roof district: seventeen roofs, two beams, two hover pads",
       "five solar sails",
       "sky bridge",
       "lookout",
@@ -332,6 +620,8 @@
       "canal market",
       "four hover platforms",
       "quay",
+      "harbour: thirteen warehouse roofs, a plank, two hover pads",
+      "pump quay",
       "pump station ramps",
       "top deck",
       "bridge into the garden"

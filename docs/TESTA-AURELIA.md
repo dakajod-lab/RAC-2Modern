@@ -41,6 +41,14 @@ du trycker på något.
 2. Gå till skeppet, tryck **Triangel**, välj **Aurelia** och bekräfta med **X**.
 3. Spela båda vägarna till platinaskruven, och gå tillbaka till skeppet.
 
+Vid fontänplatsen delar sig vägen:
+
+- **Höga vägen** (till vänster): uppför terrasserna, två och ett halvt varv runt Soltornet med tre
+  luckor att hoppa över, och sedan hopp mellan sjutton hustak, över balkar och svävande plattor,
+  fem solsegel och en bro till utsiktstornet. Faller du ner hamnar du på gården och går tillbaka.
+- **Låga vägen** (till höger): ner till kanalmarknaden, över svävande plattor i dockan och sedan
+  hopp mellan tretton lagertak i hamnen, upp genom pumpstationen och in i trädgården.
+
 ## 5. I modern tappning
 
 1. Gå till **Mods** → **My mods** och slå på **Enhanced graphics** för ettan. Vänta tills ljuset är
@@ -54,6 +62,7 @@ du trycker på något.
 
 1. **Skärmdumpar** från landningsplattan, fontänplatsen, en från varje väg och från
    Kronträdgården. Ta dem gärna med Enhanced graphics både av och på.
-2. **Hur det kändes:** vilken väg som var roligast, och om något hopp var för svårt eller för lätt.
+2. **Hur det kändes:** vilken väg som var roligast, om banan var lagom lång, och om något hopp var
+   för svårt eller för lätt.
 3. **Det som gick fel:** om du föll igenom golvet, fastnade, inte kom upp någonstans, eller om en
    fiende eller en låda saknades.
