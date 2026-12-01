@@ -1,1 +1,24 @@
 path	origin	author	license	source
+aurelia/models/aurelia_city.glb	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/build_aurelia.py
+aurelia/models/aurelia_decor.glb	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/build_aurelia.py
+aurelia/models/aurelia_skyline.glb	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/build_aurelia.py
+aurelia/models/hover_car.glb	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/build_aurelia.py
+aurelia/models/platinum_bolt.glb	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/build_aurelia.py
+aurelia/textures/flight_picture.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/awning.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/brass.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/canal.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/garden.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/glass.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/lantern.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/metal_dark.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/paving.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/platinum.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/porcelain.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/solar.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+aurelia/textures/source/water.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/textures.py
+docs/images/aurelia-harbour.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/preview.py
+docs/images/aurelia-map.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/preview.py
+docs/images/aurelia-overview.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/preview.py
+docs/images/aurelia-plaza.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/preview.py
+docs/images/aurelia-roofs.png	procedural	RAC-2Modern contributors	GPL-3.0-or-later	tools/aurelia/preview.py
