@@ -1,18 +1,64 @@
 // Static scenery is merged into one mesh per material, so a detailed level stays cheap to draw.
 import * as THREE from 'three';
 import { mergeGeometries } from './addons/BufferGeometryUtils.js';
+import { makeDetails, applyDetail } from './detail.js';
 
 const tmp = new THREE.Color();
 
-export function makeMaterials() {
-  return {
+let details = null;
+export const getDetails = () => (details ||= makeDetails());
+
+// ground and cliff are the land (top pattern on flat ground, the side pattern on walls), deck is
+// built floor. Every material but glow and glass gets some surface pattern.
+const groundCfg = (detail = {}) => ({ top: 'grass', side: 'strata', scale: 0.24, sideScale: 0.085, strength: 0.55, ...(detail.ground || {}) });
+
+// The land's own material: grass colour and rock colour per vertex, chosen per pixel by how steep
+// the ground is, with a ragged edge from the rock pattern.
+export function makeTerrainMaterial(detail = {}) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  applyDetail(m, getDetails(), groundCfg(detail));
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev(sh, r);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 rockColor; varying vec3 vRock;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = rockColor;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRock;')
+      .replace('#include <color_fragment>', `{
+        float rag = texture2D(dSide, vDPos.xz * 0.11).r + texture2D(dTop, vDPos.xz * 0.03).r - 1.0;
+        float rk = 1.0 - smoothstep(0.66, 0.74, normalize(vDNrm).y + rag * 0.12);
+        diffuseColor.rgb *= mix(vColor, vRock, rk);
+      }`);
+  };
+  const key = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => key + 'terrain';
+  return m;
+}
+
+export function makeMaterials(detail = {}) {
+  const D = getDetails();
+  const ground = groundCfg(detail);
+  const deck = { top: 'panel', side: 'panel', scale: 0.25, strength: 0.4, ...(detail.deck || {}) };
+  const m = {
     std: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.0 }),
     flat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.7 }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     foliage: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.6 }),
+    ground: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }),
+    cliff: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }),
+    deck: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 }),
   };
+  applyDetail(m.ground, D, ground);
+  applyDetail(m.cliff, D, { ...ground, sideScale: ground.sideScale * 1.6 });
+  applyDetail(m.deck, D, deck);
+  applyDetail(m.std, D, { top: 'flat', side: 'flat', scale: 0.3, strength: 0.35 });
+  applyDetail(m.flat, D, { top: 'rock', side: 'rock', scale: 0.18, strength: 0.45 });
+  applyDetail(m.metal, D, { top: 'panel', side: 'panel', scale: 0.5, strength: 0.22 });
+  applyDetail(m.foliage, D, { top: 'moss', side: 'moss', scale: 0.6, strength: 0.3 });
+  return m;
 }
 
 export class Batch {
@@ -35,6 +81,8 @@ export class Batch {
     const src = g.attributes.color ? g.attributes.color.array : null;
     const out = new Float32Array(n * 3);
     tmp.set(color);
+    // lights are brighter than white, so they glow and nothing else does
+    if (key === 'glow') tmp.multiplyScalar(1.9);
     for (let i = 0; i < n; i += 3) {
       const j = jitter ? 1 + (this.rnd() - 0.5) * jitter : 1;
       for (let k = 0; k < 3 && i + k < n; k++) {
@@ -55,7 +103,7 @@ export class Batch {
       if (!list.length) continue;
       const merged = mergeGeometries(list, false);
       const m = new THREE.Mesh(merged, this.mats[key]);
-      m.castShadow = key !== 'glow' && key !== 'glass';
+      m.castShadow = key !== 'glow' && key !== 'glass' && key !== 'ground';
       m.receiveShadow = key !== 'glow';
       m.matrixAutoUpdate = false;
       m.updateMatrix();

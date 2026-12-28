@@ -48,15 +48,15 @@ en handkontroll, så klicka eller tryck en gång för att få ljud.
 
 | | Planet | Miljö | Nytt |
 |---|---|---|---|
-| 1 | Vindhem | Gröna kullar, väderkvarnar, blommor | Hopp, lådor, dubbelhopp, glidning, en rörlig platta |
+| 1 | Vindhem | Gröna kullar med klippor, byar av kupolhus och hängbroar | Hopp, lådor, dubbelhopp, glidning, en rörlig platta |
 | 2 | Sandara | Röda raviner och basarer | Räls och studsplattor |
-| 3 | Mossmyr | Jättesvampar i ett träsk | Plattor i rad, en snurrande skiva, zip-ringar |
+| 3 | Mossmyr | Jättesvampar i ett regnigt träsk | Plattor i rad, en snurrande skiva, zip-ringar |
 | 4 | Frostheim | Snö och norrsken | Ringar och snurrande isskivor |
-| 5 | Aurelia | En framtidsstad i dagsljus: vita skyskrapor ur kanalerna | Gångbroar med räcken, hissar, långa räls mellan tornen |
+| 5 | Aurelia | En framtidsstad i dagsljus: kupoltorn i krämvitt och turkost ur kanalerna | Gångbroar med räcken, hissar, långa räls mellan tornen |
 | 6 | Glödverket | Ett gjuteri över lava | Snabba plattor och explosiva lådor |
 | 7 | Korallrev | Palmöar och fyrar | Långa svingar och flottar |
 | 8 | Kristallgrottan | Glödande kristaller i en lila natt | Två snurrande skivor i rad |
-| 9 | Neonia | En jättestad om natten med neon och flygande trafik | Svävande plattor, långa räls och ringar mellan skyskraporna |
+| 9 | Neonia | En jättestad i skymningen med kupoltorn, neon och flygande trafik | Svävande plattor, långa räls och ringar mellan skyskraporna |
 | 10 | Stjärnstationen | En rymdstation | Låg gravitation, allt på en gång |
 
 Lådor: **trä** går sönder direkt, **metall** tål två slag, **röda** smäller efter en stund och tar
@@ -73,13 +73,16 @@ förvalt på mobiler.
 |---|---|
 | `js/levels.js` | De tio planeterna: färger, ljus, natur och ett kort manus för varje bana |
 | `js/builder.js` | Lägger ut en bana från manuset och kontrollerar att varje hopp går att klara |
-| `js/city.js` | Städerna: skyskrapor med fönster, neonskyltar, sökarljus och filer av flygande bilar |
-| `js/terrain.js` | Landskapet: höjder runt vägen, raviner under hoppen, öppet land längre bort |
+| `js/city.js` | Städerna: rundade torn med kragar och kronor, landningsplattor, skyltar, grav-tåg och filer av flygande bilar |
+| `js/atmos.js` | Luften och himlen: dis som ligger lågt, moln, planeter och berg runt kanten |
+| `js/detail.js` | Ytmönster: gräs, sand, snö, mossa, sten, plåt och plattor, ritade när spelet startar |
+| `js/weather.js` | Regn med blixtar och rök från skorstenar |
+| `js/terrain.js` | Landskapet: höjder runt vägen, raviner under hoppen, klippor med avsatser, öppet land längre bort |
 | `js/generator.js` | Gör banan lång: lägger till tre akter av delar som planeten har, och styr runt det som redan är byggt |
 | `js/player.js` | Hur Nilo rör sig: spring, hopp, glidning, slag, räls och ringar |
 | `js/world.js` | Kollision mot marken, väggar och plattor som rör sig |
 | `js/models.js` | Nilo, Dot, skeppet, lådor, muttrar, stjärnkuggen, kontrollpunkter och portalen |
-| `js/props.js` | Natur och byggnader: öar, träd, svampar, kristaller, torn med mera |
+| `js/props.js` | Natur och byggnader: öar, träd, svampar, kristaller, kupolhus, utposter, master med mera |
 | `js/main.js` | Menyer, kameran, lådor och muttrar, och själva spelloopen |
 | `js/input.js`, `js/audio.js` | Kontroller och ljud |
 

@@ -140,8 +140,8 @@ export function island(B, x, y, z, r, depth, pal, seed, rnd, far = false) {
   side.setAttribute('position', new THREE.Float32BufferAttribute(pos.slice(topCount * 3), 3));
   side.setAttribute('color', new THREE.Float32BufferAttribute(col.slice(topCount * 3), 3));
   const topS = mergeVertices(top, 1e-3); topS.computeVertexNormals(); side.computeVertexNormals();
-  B.add(topS, 'std', m, 0xffffff, 0.02);
-  B.add(side, 'flat', m, 0xffffff, 0.06);
+  B.add(topS, 'ground', m, 0xffffff, 0.02);
+  B.add(side, 'cliff', m, 0xffffff, 0.06);
   // grass tufts and flowers on top
   if (pal.tufts && !far) {
     const n = Math.floor(r * r * 0.75);
@@ -165,7 +165,7 @@ export function slab(B, x, y, z, hx, hz, yaw, depth, pal, rnd) {
   const g = paint(roundBox(hx * 2, depth, hz * 2, 0.18).clone(), (c, px, py, pz, ny) => {
     if (ny > 0.7) c.set(pal.top); else if (ny < -0.7) c.set(pal.under || pal.rock); else c.set(pal.rock);
   });
-  B.add(g, 'std', mat([x, y - depth / 2, z], [0, yaw, 0]), 0xffffff, 0.03);
+  B.add(g, 'deck', mat([x, y - depth / 2, z], [0, yaw, 0]), 0xffffff, 0.03);
   const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), r = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const at = (lx, ly, lz) => [x + r.x * lx + f.x * lz, y + ly, z + r.z * lx + f.z * lz];
   // trim along both long sides
@@ -354,6 +354,7 @@ export function tank(B, x, y, z, s, color) {
 }
 
 export function chimney(B, x, y, z, s, h) {
+  (B.smoke ||= []).push({ x, y: y + h + 0.5, z, s });
   B.add(geo.cyl, 'std', mat([x, y + h / 2, z], [0, 0, 0], [0.9 * s, h, 0.9 * s]), 0x5a4a44, 0.05);
   for (let k = 2; k < h; k += 3) B.add(geo.cyl, 'std', mat([x, y + k, z], [0, 0, 0], [0.95 * s, 0.35, 0.95 * s]), k % 2 ? 0xd7372b : 0xf2f2f2);
   B.add(geo.cyl, 'glow', mat([x, y + h + 0.05, z], [0, 0, 0], [0.7 * s, 0.1, 0.7 * s]), 0xff7a2a);
@@ -444,6 +445,92 @@ export function boat(B, x, y, z, yaw, s) {
   B.add(geo.capsule, 'std', mat([x, y + 0.3 * s, z], [Math.PI / 2, yaw, 0], [1.2 * s, 2.2 * s, 0.7 * s]), 0xf7f3ea);
   B.add(geo.box, 'std', mat([x, y + 0.9 * s, z], [0, yaw, 0], [0.9 * s, 0.8 * s, 1.2 * s]), 0x1f9e94);
   B.add(geo.cyl, 'std', mat([x, y + 2.2 * s, z], [0, 0, 0], [0.05 * s, 3 * s, 0.05 * s]), 0x8a6a48);
+}
+
+
+// ---------- buildings for the nature planets: homes, outposts, masts, pads ----------
+// R(x, y, z, yaw) turns a local offset into a world position.
+const at = (x, y, z, yaw) => (lx, ly, lz) => { const c = Math.cos(yaw), si = Math.sin(yaw); return [x + lx * c + lz * si, y + ly, z - lx * si + lz * c]; };
+
+// A round home with a domed roof, a ring of portholes, a door with an awning and an antenna.
+export function domeHut(B, x, y, z, yaw, s, rnd, pal = {}) {
+  const wall = pal.wall ?? 0xf0e0c0, roof = pal.roof ?? 0x2fb5a8, trim = pal.trim ?? 0xd8743a, win = pal.window ?? 0xbff4ff;
+  const r = 2.6 * s, h = 2.6 * s, A = at(x, y, z, yaw);
+  B.add(geo.cyl24, 'std', mat([x, y + h / 2, z], [0, 0, 0], [r, h, r]), wall, 0.04);
+  B.add(geo.cyl24, 'std', mat([x, y + 0.25 * s, z], [0, 0, 0], [r * 1.06, 0.5 * s, r * 1.06]), pal.base ?? 0x8a7a6a);
+  B.add(geo.cyl24, 'metal', mat([x, y + h, z], [0, 0, 0], [r * 1.1, 0.35 * s, r * 1.1]), trim);
+  B.add(geo.dome, 'std', mat([x, y + h + 0.15 * s, z], [0, 0, 0], [r * 1.02, r * 0.78, r * 1.02]), roof, 0.03);
+  B.add(geo.cyl24, 'metal', mat([x, y + h + r * 0.78, z], [0, 0, 0], [r * 0.32, 0.5 * s, r * 0.32]), trim);
+  for (let i = 0; i < 5; i++) {
+    const a = yaw + 0.9 + i * 1.08;
+    B.add(geo.cyl, 'metal', mat([x + Math.sin(a) * r, y + h * 0.58, z + Math.cos(a) * r], [Math.PI / 2, a, 0], [0.45 * s, 0.16, 0.45 * s]), trim);
+    B.add(geo.cyl, 'glow', mat([x + Math.sin(a) * (r + 0.07), y + h * 0.58, z + Math.cos(a) * (r + 0.07)], [Math.PI / 2, a, 0], [0.32 * s, 0.06, 0.32 * s]), win);
+  }
+  B.add(roundBox(1.2, 1.9, 0.4, 0.15), 'std', mat(A(0, 0.95 * s, r - 0.05), [0, yaw, 0], [s, s, s]), pal.door ?? 0x6a4a3a);
+  B.add(geo.box, 'metal', mat(A(0, 2.05 * s, r + 0.35 * s), [0.25, yaw, 0], [1.8 * s, 0.1, 0.9 * s]), trim);
+  B.add(geo.cyl, 'metal', mat(A(r * 0.4, h + r + 0.9 * s, 0), [0, 0, 0], [0.05 * s, 2 * s, 0.05 * s]), 0xc9d3de);
+  B.add(geo.sphereLo, 'glow', mat(A(r * 0.4, h + r + 1.95 * s, 0), [0, 0, 0], 0.1 * s), 0xff4d6d);
+}
+
+// A metal outpost: a long rounded hall half sunk in the ground, with ribs, a round door, a vent and a mast.
+export function outpost(B, x, y, z, yaw, s, rnd, pal = {}) {
+  const body = pal.metal ?? 0xb8c0c8, rib = pal.trim ?? 0xe0a040, A = at(x, y, z, yaw), L = 9 * s, r = 2.4 * s;
+  B.add(geo.capsule, 'metal', mat(A(0, r * 0.55, 0), [Math.PI / 2, yaw, 0], [r * 2, L * 0.75, r * 1.7]), body, 0.03);
+  for (let k = -2; k <= 2; k++) B.add(geo.torus, 'metal', mat(A(0, r * 0.55, k * L * 0.17), [0, yaw, 0], [r * 1.02, r * 0.88, 1.4]), rib);
+  B.add(geo.cyl24, 'metal', mat(A(0, r * 0.6, L * 0.52), [Math.PI / 2, yaw, 0], [r * 0.55, 0.2, r * 0.55]), 0x3a4452);
+  B.add(geo.cyl24, 'glow', mat(A(0, r * 0.6, L * 0.53), [Math.PI / 2, yaw, 0], [r * 0.38, 0.1, r * 0.38]), pal.light ?? 0xffc845);
+  for (let i = 0; i < 3; i++) B.add(geo.box, 'glow', mat(A(r * 0.97, r * 0.85, (i - 1) * L * 0.2), [0, yaw, 0.35], [0.06, 0.4 * s, 0.9 * s]), pal.window ?? 0x9feaff);
+  B.add(geo.cyl, 'metal', mat(A(-r * 0.5, r * 1.6, -L * 0.25), [0, 0, 0], [0.35 * s, 1.6 * s, 0.35 * s]), 0x5a6270);
+  B.add(geo.cone, 'metal', mat(A(-r * 0.5, r * 1.6 + 1.0 * s, -L * 0.25), [0, 0, 0], [0.55 * s, 0.4 * s, 0.55 * s]), 0x3a4452);
+  antenna(B, ...A(r * 0.3, r * 1.4, L * 0.15), s * 0.9);
+  for (let i = 0; i < 3; i++) B.add(roundBox(0.9, 0.9, 0.9, 0.08), 'std', mat(A(r * 1.6 + (i % 2) * 0.4, 0.45 + Math.floor(i / 2) * 0.9, -L * 0.3 + i * 1.0), [0, yaw + i, 0], [s, s, s]), [0xc98a45, 0x8a98a8, 0xd7372b][i]);
+}
+
+// A water tower: a round tank on four legs.
+export function waterTower(B, x, y, z, s, pal = {}) {
+  const c = pal.tank ?? 0xe8e0d0, leg = pal.metal ?? 0x5a6270, h = 6 * s;
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.785; B.add(geo.cyl, 'metal', mat([x + Math.cos(a) * 1.4 * s, y + h / 2, z + Math.sin(a) * 1.4 * s], [Math.cos(a) * 0.12, 0, -Math.sin(a) * 0.12], [0.12 * s, h, 0.12 * s]), leg); }
+  B.add(geo.cyl24, 'metal', mat([x, y + h * 0.55, z], [0, 0, 0], [1.5 * s, 0.12, 1.5 * s]), leg);
+  B.add(geo.sphere, 'std', mat([x, y + h + 1.2 * s, z], [0, 0, 0], [2 * s, 1.7 * s, 2 * s]), c, 0.03);
+  B.add(geo.cyl24, 'metal', mat([x, y + h + 1.2 * s, z], [0, 0, 0], [2.04 * s, 0.25, 2.04 * s]), pal.trim ?? 0xd8743a);
+  B.add(geo.cone, 'metal', mat([x, y + h + 3.2 * s, z], [0, 0, 0], [0.5 * s, 0.6 * s, 0.5 * s]), pal.trim ?? 0xd8743a);
+}
+
+// A tall radio mast with a dish and a warning light.
+export function mast(B, x, y, z, s, pal = {}) {
+  const c = pal.metal ?? 0xc9d3de, h = 16 * s;
+  for (let i = 0; i < 3; i++) { const a = i * 2.094; B.add(geo.cyl6, 'metal', mat([x + Math.cos(a) * 0.5 * s, y + h / 2, z + Math.sin(a) * 0.5 * s], [Math.sin(a) * 0.03, 0, -Math.cos(a) * 0.03], [0.07 * s, h, 0.07 * s]), c); }
+  for (let k = 1; k < 8; k++) B.add(geo.torus, 'metal', mat([x, y + k * h / 8, z], [Math.PI / 2, 0, 0], [0.62 * s * (1 - k * 0.05), 0.62 * s * (1 - k * 0.05), 0.5]), pal.trim ?? 0xd8743a);
+  B.add(geo.dome, 'metal', mat([x + 0.8 * s, y + h * 0.75, z], [Math.PI / 2 + 0.3, 1.2, 0], [1.6 * s, 0.5 * s, 1.6 * s]), 0xf2f4f6);
+  B.add(geo.sphereLo, 'glow', mat([x, y + h + 0.2, z], [0, 0, 0], 0.22 * s), 0xff3a4a);
+}
+
+// A round landing pad on short legs, with a ring of lights and a little ship parked on it.
+export function landingPad(B, x, y, z, yaw, s, rnd, pal = {}) {
+  const r = 4.2 * s;
+  B.add(geo.cyl24, 'metal', mat([x, y + 0.9 * s, z], [0, 0, 0], [r, 0.35 * s, r]), pal.metal ?? 0x8a96a6);
+  B.add(geo.torus, 'glow', mat([x, y + 1.08 * s, z], [Math.PI / 2, 0, 0], [r * 0.88, r * 0.88, 0.6]), pal.light ?? 0xffc845);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; B.add(geo.cyl, 'metal', mat([x + Math.cos(a) * r * 0.7, y + 0.4 * s, z + Math.sin(a) * r * 0.7], [0, 0, 0], [0.25 * s, 0.9 * s, 0.25 * s]), 0x3a4452); }
+  if (rnd() < 0.7) {
+    const A = at(x, y + 1.1 * s, z, yaw), c = pal.ship ?? [0xff5a5a, 0x2fb5a8, 0xffc845][Math.floor(rnd() * 3)];
+    B.add(geo.capsule, 'std', mat(A(0, 1.0 * s, 0), [Math.PI / 2, yaw, 0], [1.4 * s, 3.0 * s, 1.1 * s]), c, 0.03);
+    B.add(geo.dome, 'glass', mat(A(0, 1.4 * s, 0.9 * s), [0, yaw, 0], [0.75 * s, 0.6 * s, 0.9 * s]), 0x9feaff);
+    for (const sd of [-1, 1]) {
+      B.add(geo.box, 'metal', mat(A(sd * 1.6 * s, 0.9 * s, -0.4 * s), [0, yaw, sd * 0.15], [2.2 * s, 0.12 * s, 1.3 * s]), 0xe8eef3);
+      B.add(geo.cyl, 'metal', mat(A(sd * 0.6 * s, 0.9 * s, -1.9 * s), [Math.PI / 2, yaw, 0], [0.35 * s, 0.8 * s, 0.35 * s]), 0x3a4452);
+      B.add(geo.cyl, 'glow', mat(A(sd * 0.6 * s, 0.9 * s, -2.3 * s), [Math.PI / 2, yaw, 0], [0.25 * s, 0.05, 0.25 * s]), 0x7ff4ff);
+    }
+  }
+}
+
+// A machine with a fan and blinking panel, and a few barrels.
+export function generator(B, x, y, z, yaw, s, rnd, pal = {}) {
+  const A = at(x, y, z, yaw);
+  B.add(roundBox(2.4, 1.8, 1.6, 0.2), 'metal', mat(A(0, 0.9 * s, 0), [0, yaw, 0], [s, s, s]), pal.metal ?? 0x8a96a6);
+  B.add(geo.cyl24, 'metal', mat(A(0, 1.85 * s, 0), [0, 0, 0], [0.6 * s, 0.15, 0.6 * s]), 0x3a4452);
+  B.add(geo.box, 'glow', mat(A(0.5 * s, 1.1 * s, 0.81 * s), [0, yaw, 0], [0.7 * s, 0.4 * s, 0.03]), pal.light ?? 0x7cff6a);
+  for (let i = 0; i < 3; i++) B.add(geo.cyl, 'metal', mat(A(-1.8 * s + (i % 2) * 0.5, 0.55 * s, -0.4 * s + i * 0.55), [0, 0, 0], [0.32 * s, 1.1 * s, 0.32 * s]), [0xd7372b, 0xffc845, 0x2fb5a8][i]);
+  pipe(B, ...A(1.2 * s, 0.6 * s, 0), ...A(3.5 * s, 0.25 * s, 0.6 * s), 0.16 * s, 0x5a6270);
 }
 
 export { geo, tuft, prism, roundBox };

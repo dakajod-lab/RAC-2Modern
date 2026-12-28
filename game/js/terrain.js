@@ -4,6 +4,7 @@
 // stay jumps. Far from the route it becomes open country: hills, plateaus, valleys and lakes.
 import * as THREE from 'three';
 import { fbm, clamp, smooth } from './util.js';
+import { makeTerrainMaterial } from './batch.js';
 
 const WALK = new Set(['start', 'ground', 'plat', 'corner', 'stairs', 'ramp']);
 const SHOULDER = 3.5;   // flat ground beside a walkway
@@ -62,16 +63,24 @@ export function makeTerrain(b, quality = 'high') {
   const seed = L.seed * 0.37;
   const relief = land.relief ?? 1;
   const natural = (x, z) => {
-    const r = routeH(x, z);
     const n = fbm(x / 160 + seed, z / 160 - seed, 4);
     const ridge = 1 - Math.abs(fbm(x / 70 - seed, z / 70 + seed, 3) * 2 - 1);
-    return r + (land.base ?? 6) + (n - 0.42) * 70 * relief + ridge * ridge * 18 * relief;
+    // islands in a sea: measured from the water, so much of the land is under it
+    if (land.sea) return b.floorY + (n - 0.5) * 60 * relief + ridge * ridge * 14 * relief + (land.base ?? 0);
+    return routeH(x, z) + (land.base ?? 6) + (n - 0.42) * 70 * relief + ridge * ridge * 18 * relief;
   };
 
-  const h = new Float32Array(nx * nz);
+  // Rock shelves: heights snap to steps with steep risers between, like layered cliffs and mesas.
+  // Only on steep ground: gentle hills stay smooth.
+  const shelf = land.terrace || 0;
+  const terrace = (v) => {
+    const t = v / shelf, i = Math.floor(t), f = t - i;
+    return (i + smooth(clamp((f - 0.5) * 2.6 + 0.5, 0, 1))) * shelf;
+  };
+  const h = new Float32Array(nx * nz), ref = new Float32Array(nx * nz), cutCap = new Float32Array(nx * nz).fill(Infinity), flat = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
-      const x = x0 + i * cell, z = z0 + j * cell;
+      const x = x0 + i * cell, z = z0 + j * cell, k = j * nx + i;
       let H = natural(x, z);
       const list = near(x, z, 56);
       let dw = Infinity, yw = 0, da = Infinity, ya = 0;
@@ -80,23 +89,39 @@ export function makeTerrain(b, quality = 'high') {
         if (s.walk) { const e = d - s.hw; if (e < dw) { dw = e; yw = s.y; } }
         else if (d < da) { da = d; ya = s.y; }
       }
+      ref[k] = routeH(x, z);
       if (dw < 55) {
         let hn;
         if (dw < SHOULDER) hn = yw;
         else {
           const up = fbm(x / 55 + seed * 2, z / 55, 2) > (land.upBias ?? 0.55);
-          const k = (dw - SHOULDER) * 2.6;
-          hn = up ? yw + Math.min(9 + fbm(x / 30, z / 30, 2) * 18, k) : yw - Math.min(DROP, k);
+          const kk = (dw - SHOULDER) * 2.6;
+          hn = up ? yw + Math.min(9 + fbm(x / 30, z / 30, 2) * 18, kk) : yw - Math.min(DROP, kk);
         }
         H = dw < 25 ? hn : hn + (H - hn) * smooth(clamp((dw - 25) / 30, 0, 1));
+        ref[k] = yw;
+        if (dw <= SHOULDER + 1) flat[k] = 1;
       }
-      if (da < CUT + 8) {
-        const cap = da < CUT ? ya - DROP : ya - DROP + ((da - CUT) / 8) ** 2 * 45;
-        H = Math.min(H, cap);
+      // the edge of the map rises into mountains, or sinks under the sea
+      if (land.rim) {
+        const de = Math.min(x - x0, x1 - x, z - z0, z1 - z), w = land.rim > 0 ? 80 : 100;
+        if (de < w) H += land.rim * smooth(1 - de / w) * (0.65 + 0.7 * fbm(x / 45 + 9, z / 45, 3));
       }
-      h[j * nx + i] = H;
+      if (da < CUT + 8) cutCap[k] = da < CUT ? ya - DROP : ya - DROP + ((da - CUT) / 8) ** 2 * 45;
+      h[k] = H;
     }
   }
+  if (shelf) {
+    const src = h.slice();
+    for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const k = j * nx + i;
+      if (flat[k]) continue;
+      const g = Math.hypot(src[k + 1] - src[k - 1], src[k + nx] - src[k - nx]) / (2 * cell);
+      const w = smooth(clamp((g - 0.45) / 0.6, 0, 1));
+      if (w > 0) h[k] = src[k] + (ref[k] + terrace(src[k] - ref[k]) - src[k]) * w;
+    }
+  }
+  for (let k = 0; k < h.length; k++) h[k] = Math.min(h[k], cutCap[k]);
 
   // Mesh, coloured by height and steepness.
   const geo = new THREE.PlaneGeometry((nx - 1) * cell, (nz - 1) * cell, nx - 1, nz - 1);
@@ -108,27 +133,40 @@ export function makeTerrain(b, quality = 'high') {
     pos.setXYZ(k, x0 + i * cell, h[j * nx + i], z0 + j * cell);
   }
   geo.computeVertexNormals();
-  const col = new Float32Array(pos.count * 3), c = new THREE.Color();
+  const col = new Float32Array(pos.count * 3), rcol = new Float32Array(pos.count * 3), c = new THREE.Color();
   const top = new THREE.Color(land.top ?? L.pal.top), top2 = new THREE.Color(land.top2 ?? L.pal.top2 ?? L.pal.top);
+  const top3 = new THREE.Color(land.top3 ?? top.clone().multiplyScalar(0.72));
   const cliff = new THREE.Color(land.cliff ?? L.pal.rock), cliff2 = new THREE.Color(land.cliff2 ?? L.pal.rock2 ?? L.pal.rock);
+  const cliff3 = new THREE.Color(land.cliff3 ?? cliff.clone().lerp(new THREE.Color(0xffffff), 0.25));
   const low = new THREE.Color(land.low ?? L.pal.rock2 ?? L.pal.rock);
   const nrm = geo.attributes.normal;
   for (let k = 0; k < pos.count; k++) {
+    const i = k % nx, j = Math.floor(k / nx);
     const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k), ny = nrm.getY(k);
-    const n = fbm(x * 0.05, z * 0.05, 3);
-    if (ny > 0.8) c.copy(top).lerp(top2, n);
-    else {
-      const band = 0.5 + 0.5 * Math.sin(y * 0.9 + n * 4);
-      c.copy(cliff).lerp(cliff2, band * 0.7);
-      if (ny > 0.62) c.lerp(top, (ny - 0.62) / 0.18);
+    const n = fbm(x * 0.05, z * 0.05, 3), n2 = fbm(x * 0.013 + 5, z * 0.013, 3);
+    // grass in two tones with darker patches; rock in bands of three colours. The shader picks
+    // between them per pixel by steepness, so the edge of a cliff is crisp.
+    const grass = c.copy(top).lerp(top2, smooth(clamp((n - 0.35) * 2.5, 0, 1))).lerp(top3, smooth(clamp((n2 - 0.45) * 3, 0, 1)) * 0.85).clone();
+    const bandT = y * 0.42 + fbm(x * 0.02, z * 0.02, 2) * 3;
+    const bi = Math.floor(bandT), bf = bandT - bi, r3 = ((bi * 7919) % 5 + 5) % 5;
+    const rock = (r3 < 2 ? cliff.clone() : r3 < 4 ? cliff2.clone() : cliff3.clone()).lerp(r3 < 2 ? cliff2 : cliff, smooth(clamp((bf - 0.85) * 7, 0, 1)) * 0.5);
+    let shade = 1;
+    if (i > 1 && j > 1 && i < nx - 2 && j < nz - 2) {
+      // baked shade over a wide area: creases and cliff feet darker, ridges lighter
+      const at = (a, c) => h[(j + c) * nx + i + a];
+      const lap = (at(-2, 0) + at(2, 0) + at(0, -2) + at(0, 2) + at(-1, -1) + at(1, 1) + at(-1, 1) + at(1, -1)) / 8 - at(0, 0);
+      shade = clamp(1 - lap * 0.03, 0.72, 1.1);
     }
-    if (y < b.floorY + 1.5) c.lerp(low, clamp((b.floorY + 1.5 - y) / 4, 0, 1));
-    col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+    if (y < b.floorY + 1.5) { const t = clamp((b.floorY + 1.5 - y) / 4, 0, 1); grass.lerp(low, t); rock.lerp(low, t); }
+    grass.multiplyScalar(shade); rock.multiplyScalar(shade);
+    col[k * 3] = grass.r; col[k * 3 + 1] = grass.g; col[k * 3 + 2] = grass.b;
+    rcol[k * 3] = rock.r; rcol[k * 3 + 1] = rock.g; rcol[k * 3 + 2] = rock.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('rockColor', new THREE.BufferAttribute(rcol, 3));
   geo.deleteAttribute('uv');
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
-  mesh.receiveShadow = true; mesh.castShadow = quality === 'high';
+  const mesh = new THREE.Mesh(geo, makeTerrainMaterial(L.detail));
+  mesh.receiveShadow = true; mesh.castShadow = false;
   mesh.matrixAutoUpdate = false; mesh.updateMatrix();
 
   const height = (x, z) => {

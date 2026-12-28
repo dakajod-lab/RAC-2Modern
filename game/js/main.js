@@ -14,6 +14,8 @@ import { RenderPass } from './addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './addons/postprocessing/OutputPass.js';
 import { ShaderPass } from './addons/postprocessing/ShaderPass.js';
+import { makeSky, buildPlanets, setHeightFog, buildRange } from './atmos.js';
+import { makeRain, makeSmoke } from './weather.js';
 
 const TEST = new URLSearchParams(location.search).has('test');
 const MOBILE = matchMedia('(pointer: coarse)').matches;
@@ -37,7 +39,7 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 
 // Post-processing: soft glow on bright things, then a gentle grade and vignette.
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, sat: { value: 1.12 }, vig: { value: 0.28 } },
+  uniforms: { tDiffuse: { value: null }, sat: { value: 1.05 }, vig: { value: 0.26 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float sat, vig; varying vec2 vUv;
     void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
@@ -48,7 +50,7 @@ const GRADE = {
 const target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: MOBILE ? 0 : 4 });
 const composer = new EffectComposer(renderer, target);
 const renderPass = new RenderPass(new THREE.Scene(), camera);
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.86);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.45, 1.25);
 composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE));
 function resizeComposer() {
   const w = $('game').clientWidth || innerWidth, h = $('game').clientHeight || innerHeight;
@@ -109,40 +111,9 @@ const PARTICLES = {
 };
 
 // ---------- sky ----------
-function makeSky(L) {
-  const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: {
-      top: { value: new THREE.Color(L.sky.top) }, hor: { value: new THREE.Color(L.sky.horizon) }, bot: { value: new THREE.Color(L.sky.bottom) },
-      sunCol: { value: new THREE.Color(L.sky.sun) }, sunDir: { value: new THREE.Vector3(...L.sun.dir).normalize() },
-    },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `uniform vec3 top, hor, bot, sunCol; uniform vec3 sunDir; varying vec3 vP;
-      void main(){ float h = vP.y;
-        vec3 c = h > 0.0 ? mix(hor, top, pow(clamp(h, 0.0, 1.0), 0.6)) : mix(hor, bot, pow(clamp(-h * 2.5, 0.0, 1.0), 0.7));
-        float s = max(dot(normalize(vP), normalize(sunDir)), 0.0);
-        c += sunCol * (pow(s, 900.0) * 3.0 + pow(s, 40.0) * 0.4 + pow(s, 6.0) * 0.15);
-        gl_FragColor = vec4(c, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), m);
-  sky.frustumCulled = false; sky.renderOrder = -10;
-  return sky;
-}
-
 function buildSkyExtras(scene, L) {
   const grp = new THREE.Group();
-  for (const p of L.planets || []) {
-    const d = new THREE.Vector3(Math.cos(p.el) * Math.sin(p.az), Math.sin(p.el), Math.cos(p.el) * Math.cos(p.az)).multiplyScalar(760);
-    const planet = new THREE.Mesh(new THREE.SphereGeometry(p.size, 48, 24), new THREE.MeshStandardMaterial({ color: p.color, roughness: 1, fog: false, emissive: p.color, emissiveIntensity: 0.18 }));
-    planet.position.copy(d); grp.add(planet);
-    if (p.ring) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(p.size * 1.35, p.size * 2.1, 64), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, fog: false }));
-      ring.position.copy(d); ring.rotation.set(1.2, 0.3, 0.4); grp.add(ring);
-    }
-  }
+  buildPlanets(grp, L);
   if (L.stars) {
     const n = 1800, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -220,6 +191,7 @@ function loadLevel(i) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(L.fog.color, L.fog.near, L.fog.far);
   const sky = makeSky(L); scene.add(sky);
+  setHeightFog(null);
   // Environment light from the sky, for shiny metal and glass.
   const envScene = new THREE.Scene(); envScene.add(makeSky(L));
   const envRT = pmrem.fromScene(envScene, 0.02);
@@ -231,7 +203,7 @@ function loadLevel(i) {
   const sm = MOBILE ? 1024 : 2048;
   sun.shadow.mapSize.set(sm, sm);
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 });
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.07;
   scene.add(sun); scene.add(sun.target);
 
   const b = new Builder(scene, L, tex, L.seed, progress.settings.quality);
@@ -239,6 +211,11 @@ function loadLevel(i) {
   extendLevel(b, L);
   b.finish();
   if (b.warnings.length) console.warn(L.id, b.warnings);
+  // Haze low down, measured from the route's lowest point.
+  setHeightFog(L.haze, b.lowest);
+  buildRange(scene, L, b);
+  // Only real lights glow: sunlit ground stays crisp.
+  bloom.threshold = L.bloom?.threshold ?? 1.25; bloom.strength = L.bloom?.strength ?? 0.32;
   const floor = makeFloor(L, b.floorY); if (floor) scene.add(floor);
   const out = b.out, world = b.world;
 
@@ -271,6 +248,8 @@ function loadLevel(i) {
     }
   }
   const particles = makeParticles(L.id); scene.add(particles);
+  const rain = L.weather?.rain ? makeRain(scene, { ...L.weather.rain, count: MOBILE ? 700 : 1400 }) : null;
+  const smoke = b.B.smoke?.length ? makeSmoke(scene, b.B.smoke, tex.puff, L.weather?.smoke ?? 0x5a4a4a) : null;
   scene.add(blob); scene.add(tether); tether.visible = false;
   scene.add(hero.root); scene.add(dot.root);
 
@@ -285,9 +264,9 @@ function loadLevel(i) {
   cam.look.copy(out.start.pos);
 
   G = {
-    i, L, scene, sky, sun, world, out, crates, nuts, loose: [], debris: [], sparks: [], spinning, particles, floor, envRT,
+    i, L, scene, sky, sun, hemi, world, out, crates, nuts, loose: [], debris: [], sparks: [], spinning, particles, floor, envRT, rain, smoke,
     stats: { nuts: 0, crates: 0, total: crates.length, gear: false, time: 0 },
-    hintsShown: new Set(), done: false, fade: 0, streak: 0, streakT: 0, route: b.route, city: b.city,
+    hintsShown: new Set(), done: false, fade: 0, streak: 0, streakT: 0, route: b.route, city: b.city, capsules: b.capsules,
   };
   audio.song(L.music);
   hud(true);
@@ -559,6 +538,8 @@ function update(dt, inp) {
   }
   pp.needsUpdate = true;
   if (G.particles.userData.kind === 'firefly') G.particles.material.opacity = 0.6 + Math.sin(time * 3) * 0.4;
+  if (G.rain) { const f = G.rain.update(dt, cam.pos); G.hemi.intensity = G.L.hemi.intensity * (1 + f * 2.5); }
+  if (G.smoke) G.smoke.update(dt);
 
   // hero and Dot
   hero.root.position.copy(player.pos);
@@ -579,6 +560,7 @@ function update(dt, inp) {
   G.sun.position.copy(player.pos).addScaledVector(sd, 70);
   G.sun.target.position.copy(player.pos);
   G.sky.position.copy(camera.position);
+  G.sky.material.uniforms.time.value += dt;
 }
 
 function updateCamera(dt, inp) {
@@ -777,25 +759,31 @@ function render() {
 // A planet spinning behind the title screen.
 const titleScene = new THREE.Scene();
 {
-  titleScene.background = new THREE.Color(0x10183a);
   const L = LEVELS[0];
   const b = new Builder(titleScene, L, tex, 5);
   b.start(14, 12).ground(10, 8).corner(60, 5).ground(8, 7);
   b.finish();
-  titleScene.add(new THREE.HemisphereLight(0xbfe3ff, 0x6aa84f, 1.2));
-  const s = new THREE.DirectionalLight(0xfff1d6, 2.5); s.position.set(20, 30, 10); titleScene.add(s);
-  titleScene.add(buildSkyExtras(titleScene, { planets: [], stars: true }));
+  // Vindhem's own sky, haze and mountains
+  const sky = makeSky(L); titleScene.add(sky);
+  titleScene.fog = new THREE.Fog(L.fog.color, L.fog.near, L.fog.far);
+  setHeightFog(L.haze, b.lowest);
+  buildRange(titleScene, L, b);
+  buildSkyExtras(titleScene, L);
+  const fl = makeFloor(L, b.floorY); if (fl) titleScene.add(fl);
+  titleScene.add(new THREE.HemisphereLight(L.hemi.sky, L.hemi.ground, L.hemi.intensity));
+  const s = new THREE.DirectionalLight(L.sun.color, L.sun.intensity); s.position.set(20, 30, 10); titleScene.add(s);
   const h2 = makeHero(); h2.root.position.set(0, 0.25, 11); h2.root.rotation.y = Math.PI * 0.85; titleScene.add(h2.root);
   const d2 = makeDot(); d2.root.position.set(0.9, 1.9, 11.2); titleScene.add(d2.root);
-  titleScene.userData = { h2, d2 };
+  titleScene.userData = { h2, d2, sky };
 }
 let titleT = 0;
 function titleSpin(dt) {
   titleT += dt;
   const a = titleT * 0.12;
-  camera.position.set(Math.sin(a) * 26, 12, 12 + Math.cos(a) * 26);
-  camera.lookAt(0, 1, 12);
-  const { h2, d2 } = titleScene.userData;
+  camera.position.set(Math.sin(a) * 30, 20, 12 + Math.cos(a) * 30);
+  camera.lookAt(0, 7, 12);
+  const { h2, d2, sky } = titleScene.userData;
+  sky.position.copy(camera.position); sky.material.uniforms.time.value = titleT;
   animateHero(h2, { vel: new THREE.Vector3(), grounded: true, state: 'normal', attackT: 0, flipT: 0, yaw: 0 }, dt);
   d2.root.position.y = 1.9 + Math.sin(titleT * 2) * 0.1; d2.root.rotation.y = Math.sin(titleT) * 0.5;
 }
@@ -828,11 +816,14 @@ window.__game = {
     Object.assign(G2.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 100, far: 2500 }); G2.sun.shadow.camera.updateProjectionMatrix();
     renderer.setSize(px, px, false); composer.setSize(px, px);
     G2.sky.visible = false;
+    // over a void, show the fog colour, dimmed, instead of black
+    const bg = G2.scene.background;
+    if (!G2.floor) G2.scene.background = new THREE.Color(G2.L.fog.color).multiplyScalar(0.45);
     const hidden = [G2.sky]; G2.scene.traverse((o) => { if ((o.isSprite || o.isPoints || o.userData.sky) && o.visible) { o.visible = false; hidden.push(o); } });
     const grade = composer.passes[3]; const vig = grade.uniforms.vig.value; grade.uniforms.vig.value = 0;
     const scene = G2.scene; renderPass.scene = scene; renderPass.camera = cam2; composer.render(); renderPass.camera = camera;
     grade.uniforms.vig.value = vig; hidden.forEach((o) => { o.visible = true; });
-    G2.scene.fog = fog; hero.root.visible = true; dot.root.visible = true;
+    G2.scene.fog = fog; G2.scene.background = bg; hero.root.visible = true; dot.root.visible = true;
     const P2 = (v) => [+(v.x).toFixed(1), +(v.z).toFixed(1)];
     let inB = false;
     return {

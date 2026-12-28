@@ -1,7 +1,7 @@
 // Lays out a planet from a short script, like a turtle walking forward: ground, gaps, ramps,
 // moving platforms, rails, zip rings, crates. Checks every jump against what the hero can do.
 import * as THREE from 'three';
-import { fwd, right, rng, mat } from './util.js';
+import { fwd, right, rng, mat, fbm } from './util.js';
 import { Batch, makeMaterials } from './batch.js';
 import { World, makeMover, makeRail } from './world.js';
 import { islandGeo, island, slab, geo, roundBox } from './props.js';
@@ -29,7 +29,7 @@ export class Builder {
     this.biome = biome;
     this.tex = tex;
     this.rnd = rng(seed);
-    this.mats = makeMaterials();
+    this.mats = makeMaterials(biome.detail);
     this.B = new Batch(this.mats, this.rnd);
     this.world = new World();
     this.p = V(0, 0, 0);
@@ -93,7 +93,12 @@ export class Builder {
   addGround(c, len, w, opts = {}) {
     const y = this.p.y, depth = opts.depth || (this.organic ? 3 + w * 0.4 : 1.4);
     const area = { cx: c.x, cz: c.z, y, yaw: this.yaw, hx: w / 2, hz: len / 2, kind: opts.kind || 'ground', round: !!opts.round };
-    if (opts.bridge || (!this.organic && !opts.round && this.pal.rails && opts.kind !== 'pad')) {
+    if (opts.bridge && this.pal.bridge === 'rope') {
+      // A hanging bridge of planks and rope, on wooden posts.
+      this.ropeBridge(c, w, len, y);
+      this.world.box(c.x, c.z, w / 2, len / 2, this.yaw, y - 0.5, y);
+      this._capKind = 'bridge';
+    } else if (opts.bridge || (!this.organic && !opts.round && this.pal.rails && opts.kind !== 'pad')) {
       // A metal walkway with railings: over a ravine on the nature planets, along the streets in a city.
       const bp = opts.bridge ? { top: 0x8a96a6, rock: 0x4a5462, under: 0x2e3540, trim: 0xffc845, light: 0xffc845, seams: 0x6a7686 } : this.pal;
       slab(this.B, c.x, y, c.z, w / 2, len / 2, this.yaw, opts.bridge ? 0.9 : depth, bp, this.rnd);
@@ -128,7 +133,7 @@ export class Builder {
     } else if (opts.round) {
       const r = w / 2;
       const g = paint(new THREE.CylinderGeometry(r, r * 0.92, depth, 32), (col, px, py, pz, ny) => col.set(ny > 0.7 ? this.pal.top : this.pal.rock));
-      this.B.add(g, 'std', mat([c.x, y - depth / 2, c.z]), 0xffffff, 0.03);
+      this.B.add(g, 'deck', mat([c.x, y - depth / 2, c.z]), 0xffffff, 0.03);
       this.B.add(new THREE.TorusGeometry(r - 0.1, 0.08, 6, 40), 'glow', mat([c.x, y + 0.01, c.z], [Math.PI / 2, 0, 0]), this.pal.light || 0x7ff4ff);
       this.world.cyl(c.x, c.z, r, y - depth, y);
     } else {
@@ -150,6 +155,37 @@ export class Builder {
       for (let i = 0; i <= n; i++) {
         const q = mid.clone().addScaledVector(F, -len / 2 + 0.1 + (len - 0.2) * (i / n));
         this.B.add(geo.box, 'metal', mat([q.x, y + 0.5, q.z], [0, this.yaw, 0], [0.07, 1.0, 0.07]), 0x3a4452);
+      }
+    }
+  }
+
+  ropeBridge(c, w, len, y) {
+    const F = this.F(), R = this.R(), yaw = this.yaw, n = Math.max(4, Math.round(len / 0.75));
+    const wood = this.pal.wood ?? 0xa8774a, wood2 = this.pal.wood2 ?? 0x8a5e38, rope = this.pal.rope ?? 0xd8c08a;
+    for (let i = 0; i < n; i++) {
+      const q = c.clone().addScaledVector(F, -len / 2 + (i + 0.5) * (len / n));
+      this.B.add(geo.box, 'std', mat([q.x, y - 0.12, q.z], [0, yaw + (this.rnd() - 0.5) * 0.04, 0], [w - 0.1 - this.rnd() * 0.3, 0.24, len / n - 0.12]), i % 2 ? wood : wood2, 0.12);
+    }
+    for (const sd of [-1, 1]) {
+      // stringers under the planks, posts at the ends, and a sagging rope rail
+      const mid = c.clone().addScaledVector(R, sd * (w / 2 - 0.35));
+      this.B.add(geo.box, 'std', mat([mid.x, y - 0.34, mid.z], [0, yaw, 0], [0.22, 0.2, len]), wood2);
+      for (const e of [-1, 1]) {
+        const q = c.clone().addScaledVector(R, sd * (w / 2 + 0.1)).addScaledVector(F, e * (len / 2 - 0.2));
+        this.B.add(geo.cyl, 'std', mat([q.x, y - 2.6, q.z], [0, 0, 0], [0.18, 6.2, 0.18]), wood2, 0.1);
+        this.B.add(geo.sphereLo, 'std', mat([q.x, y + 0.55, q.z], [0, 0, 0], 0.2), wood);
+      }
+      const k = 10;
+      for (let i = 0; i < k; i++) {
+        const t0 = i / k, t1 = (i + 1) / k;
+        const sag = (t) => 1.25 - Math.sin(t * Math.PI) * 0.45;
+        const a = c.clone().addScaledVector(R, sd * (w / 2 + 0.1)).addScaledVector(F, -len / 2 + 0.2 + (len - 0.4) * t0); a.y = y + sag(t0);
+        const bb = c.clone().addScaledVector(R, sd * (w / 2 + 0.1)).addScaledVector(F, -len / 2 + 0.2 + (len - 0.4) * t1); bb.y = y + sag(t1);
+        const m = a.clone().add(bb).multiplyScalar(0.5), d = bb.clone().sub(a);
+        const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
+        this.B.add(geo.cyl6, 'std', new THREE.Matrix4().compose(m, q, V(0.05, d.length(), 0.05)), rope);
+        // hangers down to the planks
+        if (i % 2 === 0) this.B.add(geo.cyl6, 'std', mat([a.x, (a.y + y) / 2, a.z], [0, 0, 0], [0.03, a.y - y, 0.03]), rope);
       }
     }
   }
@@ -245,7 +281,7 @@ export class Builder {
       V(c.x, (y0 + y1) / 2 - (depth / 2) / Math.cos(ang), c.z),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(-ang, this.yaw, 0, 'YXZ')),
       V(1, 1, 1));
-    this.B.add(g, this.organic ? 'flat' : 'std', m, 0xffffff, 0.04);
+    this.B.add(g, this.organic ? 'cliff' : 'deck', m, 0xffffff, 0.04);
     for (const s of [-1, 1]) {
       const a = this.at(0, s * (w / 2 - 0.15), 0.5), b = this.at(len, s * (w / 2 - 0.15), rise + 0.5);
       const mid = a.clone().add(b).multiplyScalar(0.5);
@@ -264,7 +300,7 @@ export class Builder {
       const c = this.at(depthStep * (i + 0.5));
       const top = this.p.y + rise * (i + 1);
       const g = paint(roundBox(w, 1.2, depthStep + 0.05, 0.08).clone(), (col, x, y, z, ny) => col.set(ny > 0.7 ? this.pal.rampTop || this.pal.top : this.pal.rock));
-      this.B.add(g, this.organic ? 'flat' : 'std', mat([c.x, top - 0.6, c.z], [0, this.yaw, 0]), 0xffffff, 0.04);
+      this.B.add(g, this.organic ? 'cliff' : 'deck', mat([c.x, top - 0.6, c.z], [0, this.yaw, 0]), 0xffffff, 0.04);
       this.world.box(c.x, c.z, w / 2, depthStep / 2, this.yaw, top - 3, top);
     }
     this.p = this.at(depthStep * n, 0, rise * n);
@@ -556,7 +592,7 @@ export class Builder {
     // Scenery out on the land, then the far backdrop.
     this.B.far = false;
     this.noSolid = true;
-    if (!city) landscape(this, rnd);
+    if (!city) { settlements(this, rnd); landscape(this, rnd); }
     this.B.far = true;
     b.vista(this, box, rnd);
     this.B.far = false;
@@ -588,6 +624,46 @@ export class Builder {
 
 export { V };
 
+// Little settlements beside the route, every hundred metres or so where the land is flat: homes,
+// outposts, masts and pads, so the route passes places where people live and work.
+export function settlements(b, rnd) {
+  const T = b.terrain, land = b.biome.land || {};
+  if (!land.settle) return;
+  const placed = [];
+  let dist = 40, last = null;
+  b.noSolid = false;
+  // ground height at (x, z) if it is flat, dry and off the route, else null
+  b.groundAt = (x, z, room = 6) => {
+    const y = T.height(x, z);
+    if (!isFinite(y) || y < b.floorY + 1 || T.clearance(x, z) < room) return null;
+    const g = Math.max(Math.abs(T.height(x + 2, z) - y), Math.abs(T.height(x, z + 2) - y), Math.abs(T.height(x - 2, z) - y), Math.abs(T.height(x, z - 2) - y)) / 2;
+    return g < 0.3 ? y : null;
+  };
+  for (const r of b.route) {
+    if (last) dist += r.p.distanceTo(last);
+    last = r.p;
+    if (dist < 110) continue;
+    const R = right(r.yaw);
+    let done = false;
+    for (const side of rnd() < 0.5 ? [1, -1] : [-1, 1]) {
+      for (const off of [18, 24, 30, 38]) {
+        const x = r.p.x + R.x * side * off, z = r.p.z + R.z * side * off;
+        const y = b.groundAt(x, z, 10);
+        if (y === null || y > r.p.y + 6 || y < r.p.y - 14) continue;
+        if (placed.some((o) => Math.hypot(o.x - x, o.z - z) < 70)) continue;
+        const q = V(x, y, z);
+        land.settle(b, q, rnd, Math.atan2(-R.x * side, -R.z * side));
+        placed.push(q); done = true; dist = 0;
+        break;
+      }
+      if (done) break;
+    }
+  }
+  b.noSolid = true;
+  b.settled = placed.length;
+  b.settleSpots = placed;
+}
+
 // Props over the open land: denser and detailed near the route, sparse and simple far away, nothing on
 // the route's shoulders. Each planet says what grows on flat land, on slopes and by the water, and
 // what landmarks stand on its plateaus.
@@ -600,8 +676,11 @@ export function landscape(b, rnd) {
       const px = x + (rnd() - 0.5) * 9, pz = z + (rnd() - 0.5) * 9;
       const d = T.clearance(px, pz);
       if (d < 6) continue;
+      if (b.settleSpots && b.settleSpots.some((o) => Math.hypot(o.x - px, o.z - pz) < 16)) continue;
       const farAway = d > 22;
-      if (rnd() > (farAway ? 0.12 : 0.45) * dens) continue;
+      // woods and clearings: plants grow in patches
+      const patch = 0.35 + 1.3 * Math.max(0, fbm(px / 90 + L.seed, pz / 90, 2) - 0.3);
+      if (rnd() > (farAway ? 0.16 : 0.5) * dens * patch) continue;
       const y = T.height(px, pz);
       if (!isFinite(y) || y < b.floorY + 0.6) continue;
       const g = Math.max(Math.abs(T.height(px + 1.5, pz) - y), Math.abs(T.height(px, pz + 1.5) - y)) / 1.5;
