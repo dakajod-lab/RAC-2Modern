@@ -13,7 +13,10 @@ function ops(b, R, L) {
   const cr = () => (R.chance(0.65) ? CRATES[i(0, CRATES.length - 1)] : null);
   const low = L.gravity < 1 ? 1.25 : 1;
   return {
-    run: () => { const len = r(10, 18), w = r(7, 9), c = cr(); return { len, hw: w / 2, dy: 0, go: () => { b.ground(len, w); if (c) b.crates(c); if (R.chance(0.5)) b.nuts(4); } }; },
+    run: () => {
+      const len = r(10, 18), w = r(7, 9), c = cr(), bridge = b.organic && R.chance(0.3);
+      return { len, hw: w / 2, dy: 0, go: () => { b.ground(len, bridge ? 6 : w, { bridge }); if (c) b.crates(c); if (R.chance(0.5)) b.nuts(4); } };
+    },
     hop: () => {
       const k = i(2, 4), steps = [];
       for (let n = 0; n < k; n++) steps.push([r(3.5, 5) * low, Math.round(r(-0.8, 1.0) * 10) / 10, r(5, 6.5)]);

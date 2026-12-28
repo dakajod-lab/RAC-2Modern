@@ -37,6 +37,13 @@ bilder.
   Natur och landmärken (väderkvarnar, byar, fyrar, torn, skorstenar, kupoler) står på platåerna.
   Branta sluttningar fungerar som väggar, och den som faller långt ner i en ravin börjar om vid
   senaste kontrollpunkten.
+- **Städer.** Aurelia och Neonia har ingen terräng. I stället står hundratals skyskrapor på ett
+  rutnät av kvarter runt vägen (`js/city.js`), med fönsterfasader, neonskyltar med påhittade namn,
+  takdetaljer, sökarljus och filer av flygande bilar mellan tornen. Tornen håller nio meters
+  avstånd från vägen, så vägen går som gångbroar och tak genom stadens gator, och gatorna lyser
+  långt där nere.
+- **Ratchet & Clank 2-detaljer.** Metallbroar med räcken över raviner på naturplaneterna, räcken
+  längs gångvägarna i städerna och en automat vid skeppet på varje planet.
 - **Inga omöjliga hopp.** Byggaren varnar för varje hopp som är längre än hjältens räckvidd, och
   botten i testerna spelar varje hopp och åktur med den riktiga fysiken.
 - **Allt är kod.** Figurerna består av enkla former med material. Natur och byggnader slås ihop

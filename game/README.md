@@ -52,11 +52,11 @@ en handkontroll, så klicka eller tryck en gång för att få ljud.
 | 2 | Sandara | Röda raviner och basarer | Räls och studsplattor |
 | 3 | Mossmyr | Jättesvampar i ett träsk | Plattor i rad, en snurrande skiva, zip-ringar |
 | 4 | Frostheim | Snö och norrsken | Ringar och snurrande isskivor |
-| 5 | Aurelia | Vita torn och mässing i guldljus | Hissar och långa räls mellan tornen |
+| 5 | Aurelia | En framtidsstad i dagsljus: vita skyskrapor ur kanalerna | Gångbroar med räcken, hissar, långa räls mellan tornen |
 | 6 | Glödverket | Ett gjuteri över lava | Snabba plattor och explosiva lådor |
 | 7 | Korallrev | Palmöar och fyrar | Långa svingar och flottar |
 | 8 | Kristallgrottan | Glödande kristaller i en lila natt | Två snurrande skivor i rad |
-| 9 | Molnö | Himlaöar och ballonger i solnedgång | Långa glidhopp |
+| 9 | Neonia | En jättestad om natten med neon och flygande trafik | Svävande plattor, långa räls och ringar mellan skyskraporna |
 | 10 | Stjärnstationen | En rymdstation | Låg gravitation, allt på en gång |
 
 Lådor: **trä** går sönder direkt, **metall** tål två slag, **röda** smäller efter en stund och tar
@@ -73,6 +73,7 @@ förvalt på mobiler.
 |---|---|
 | `js/levels.js` | De tio planeterna: färger, ljus, natur och ett kort manus för varje bana |
 | `js/builder.js` | Lägger ut en bana från manuset och kontrollerar att varje hopp går att klara |
+| `js/city.js` | Städerna: skyskrapor med fönster, neonskyltar, sökarljus och filer av flygande bilar |
 | `js/terrain.js` | Landskapet: höjder runt vägen, raviner under hoppen, öppet land längre bort |
 | `js/generator.js` | Gör banan lång: lägger till tre akter av delar som planeten har, och styr runt det som redan är byggt |
 | `js/player.js` | Hur Nilo rör sig: spring, hopp, glidning, slag, räls och ringar |

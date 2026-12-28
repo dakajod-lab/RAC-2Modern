@@ -104,7 +104,7 @@ const PARTICLES = {
   glodverket: { color: 0xff9a3a, size: 0.14, count: 260, drift: [0, 2.0, 0], kind: 'ember' },
   korallrev: { color: 0xffffff, size: 0.1, count: 90, drift: [0.8, 0.2, 0], kind: 'dust' },
   kristall: { color: 0xd8a8ff, size: 0.16, count: 240, drift: [0, 0.5, 0], kind: 'firefly' },
-  molno: { color: 0xffd8e8, size: 0.14, count: 160, drift: [1.2, -0.3, 0.3], kind: 'petal' },
+  neonia: { color: 0xff9adf, size: 0.1, count: 220, drift: [0.3, 0.6, 0], kind: 'firefly' },
   station: { color: 0xbfe8ff, size: 0.08, count: 200, drift: [0, 0.1, 0], kind: 'dust' },
 };
 
@@ -287,7 +287,7 @@ function loadLevel(i) {
   G = {
     i, L, scene, sky, sun, world, out, crates, nuts, loose: [], debris: [], sparks: [], spinning, particles, floor, envRT,
     stats: { nuts: 0, crates: 0, total: crates.length, gear: false, time: 0 },
-    hintsShown: new Set(), done: false, fade: 0, streak: 0, streakT: 0, route: b.route,
+    hintsShown: new Set(), done: false, fade: 0, streak: 0, streakT: 0, route: b.route, city: b.city,
   };
   audio.song(L.music);
   hud(true);
@@ -544,6 +544,7 @@ function update(dt, inp) {
   $('prompt').classList.toggle('on', !!ring);
   for (const a of G.out.animated) if (a.kind === 'pad') a.mesh.scale.y = 1 + Math.sin(time * 6) * 0.15;
   for (const w of G.spinning) w.rotation.z += dt * 0.8;
+  if (G.city) G.city.update(dt);
 
   // floor and particles
   if (G.floor && G.floor.material.map) G.floor.material.map.offset.x += dt * 0.01;
@@ -602,6 +603,11 @@ function updateCamera(dt, inp) {
   // Stay above the land, so the camera never ends up inside a hill.
   const land = G.world.terrain ? G.world.terrain.height(want.x, want.z) : -Infinity;
   if (want.y < land + 1.5) want.y = land + 1.5;
+  // Don't put the camera inside a tower: pull it in towards the hero.
+  for (let k = 0; k < 6; k++) {
+    if (!G.world.colliders.some((c) => c.tower && want.y > c.bottom && want.y < c.top + 0.5 && G.world.topAt(c, want.x, want.z, 0.8) > -Infinity)) break;
+    want.lerp(target, 0.3);
+  }
   const k = 1 - Math.exp(-dt * 9);
   cam.pos.lerp(want, k);
   cam.look.lerp(target, 1 - Math.exp(-dt * 14));
@@ -821,7 +827,8 @@ window.__game = {
     G2.sun.position.set(cx + 300, 900, cz + 200); G2.sun.target.position.set(cx, 0, cz);
     Object.assign(G2.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 100, far: 2500 }); G2.sun.shadow.camera.updateProjectionMatrix();
     renderer.setSize(px, px, false); composer.setSize(px, px);
-    const hidden = []; G2.scene.traverse((o) => { if ((o.isSprite || o.isPoints || o.userData.sky) && o.visible) { o.visible = false; hidden.push(o); } });
+    G2.sky.visible = false;
+    const hidden = [G2.sky]; G2.scene.traverse((o) => { if ((o.isSprite || o.isPoints || o.userData.sky) && o.visible) { o.visible = false; hidden.push(o); } });
     const grade = composer.passes[3]; const vig = grade.uniforms.vig.value; grade.uniforms.vig.value = 0;
     const scene = G2.scene; renderPass.scene = scene; renderPass.camera = cam2; composer.render(); renderPass.camera = camera;
     grade.uniforms.vig.value = vig; hidden.forEach((o) => { o.visible = true; });

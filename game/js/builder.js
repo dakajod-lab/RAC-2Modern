@@ -9,6 +9,7 @@ import { paint } from './batch.js';
 import { makeCrateMesh, makeCheckpoint, makeGoal, makeRing, makeRailMesh, makeStarGear, makeShip, makeNut } from './models.js';
 import { P } from './player.js';
 import { makeTerrain } from './terrain.js';
+import { buildCity } from './city.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -81,7 +82,8 @@ export class Builder {
     if (kind === 'branchStart') this.inBranch = true;
     if (kind === 'resume') this.inBranch = false;
     if (this.markP && kind !== 'branchStart' && kind !== 'resume') {
-      this.addCapsule(this.markP, this.p, this._w / 2, kind);
+      this.addCapsule(this.markP, this.p, this._w / 2, this._capKind || kind);
+      this._capKind = null;
       if (!this.inBranch) this.mainLength += this.markP.distanceTo(this.p);
     }
     this.markP = this.p.clone();
@@ -91,7 +93,20 @@ export class Builder {
   addGround(c, len, w, opts = {}) {
     const y = this.p.y, depth = opts.depth || (this.organic ? 3 + w * 0.4 : 1.4);
     const area = { cx: c.x, cz: c.z, y, yaw: this.yaw, hx: w / 2, hz: len / 2, kind: opts.kind || 'ground', round: !!opts.round };
-    if (this.organic) {
+    if (opts.bridge || (!this.organic && !opts.round && this.pal.rails && opts.kind !== 'pad')) {
+      // A metal walkway with railings: over a ravine on the nature planets, along the streets in a city.
+      const bp = opts.bridge ? { top: 0x8a96a6, rock: 0x4a5462, under: 0x2e3540, trim: 0xffc845, light: 0xffc845, seams: 0x6a7686 } : this.pal;
+      slab(this.B, c.x, y, c.z, w / 2, len / 2, this.yaw, opts.bridge ? 0.9 : depth, bp, this.rnd);
+      this.world.box(c.x, c.z, w / 2, len / 2, this.yaw, y - (opts.bridge ? 0.9 : depth), y);
+      this.railings(c, w, len, y, opts.bridge ? 0xffc845 : this.pal.trim);
+      if (opts.bridge) {
+        this._capKind = 'bridge';
+        for (const s2 of [-1, 1]) for (const e of [-1, 1]) {
+          const q = c.clone().addScaledVector(this.R(), s2 * (w / 2 - 0.3)).addScaledVector(this.F(), e * (len / 2 - 0.4));
+          this.B.add(geo.cyl, 'metal', mat([q.x, y - 8, q.z], [0, 0, 0], [0.25, 16, 0.25]), 0x4a5462);
+        }
+      }
+    } else if (this.organic) {
       if (opts.round) {
         const r = w / 2;
         island(this.B, c.x, y, c.z, r, depth, this.pal, this.seg++, this.rnd);
@@ -125,6 +140,32 @@ export class Builder {
     return area;
   }
 
+  // Railings along both long sides of a walkway: posts, a top rail and a glowing strip. Only to look at.
+  railings(c, w, len, y, color = 0xe2b041) {
+    const F = this.F(), R = this.R(), n = Math.max(2, Math.round(len / 2));
+    for (const sd of [-1, 1]) {
+      const mid = c.clone().addScaledVector(R, sd * (w / 2 - 0.08));
+      this.B.add(geo.box, 'metal', mat([mid.x, y + 1.0, mid.z], [0, this.yaw, 0], [0.08, 0.08, len - 0.2]), color);
+      this.B.add(geo.box, 'glow', mat([mid.x, y + 0.5, mid.z], [0, this.yaw, 0], [0.04, 0.05, len - 0.4]), this.pal.light || 0x7ff4ff);
+      for (let i = 0; i <= n; i++) {
+        const q = mid.clone().addScaledVector(F, -len / 2 + 0.1 + (len - 0.2) * (i / n));
+        this.B.add(geo.box, 'metal', mat([q.x, y + 0.5, q.z], [0, this.yaw, 0], [0.07, 1.0, 0.07]), 0x3a4452);
+      }
+    }
+  }
+
+  // A vending machine by the ship, the kind every planet has.
+  kiosk(q, yaw) {
+    const M = (lx, ly, lz) => { const co = Math.cos(yaw), si = Math.sin(yaw); return [q.x + lx * co + lz * si, q.y + ly, q.z - lx * si + lz * co]; };
+    this.B.add(roundBox(1.6, 2.4, 1.0, 0.12), 'std', mat(M(0, 1.2, 0), [0, yaw, 0]), 0x1f9e94);
+    this.B.add(geo.box, 'glow', mat(M(0, 1.55, 0.51), [0, yaw, 0], [1.2, 0.9, 0.02]), 0x8ff6ff);
+    this.B.add(geo.box, 'metal', mat(M(0, 2.45, 0), [0, yaw, 0], [1.8, 0.2, 1.2]), 0xff8a2a);
+    this.B.add(geo.box, 'metal', mat(M(0.45, 0.7, 0.52), [0, yaw, 0], [0.4, 0.25, 0.04]), 0x2e3745);
+    this.B.add(geo.torus, 'glow', mat(M(0, 3.1, 0), [Math.PI / 2, 0, 0], 0.35), 0xffd34a);
+    this.B.add(geo.cyl6, 'glow', mat(M(0, 3.1, 0), [0, 0, 0], [0.12, 0.3, 0.12]), 0xffd34a);
+    this.world.box(q.x, q.z, 0.8, 0.5, yaw, q.y, q.y + 2.5);
+  }
+
   start(len = 16, w = 12) {
     this.addGround(this.at(len / 2), len, w, { kind: 'pad' });
     const c = this.at(len * 0.36, -w * 0.22);
@@ -139,6 +180,9 @@ export class Builder {
     this.scene.add(ship.root);
     this.world.cyl(c.x, c.z, 1.6, this.p.y, this.p.y + 4);
     this.reserve(c, 5);
+    const kq = this.at(len * 0.72, -w / 2 + 1.4);
+    this.kiosk(kq, this.yaw + Math.PI / 2);
+    this.reserve(kq, 1.8);
     const s = this.at(len - 2.5, w * 0.12, 0);
     this.out.start = { pos: s, yaw: this.yaw };
     this.out.checkpoints.push({ pos: s.clone(), yaw: this.yaw, hidden: true });
@@ -482,10 +526,14 @@ export class Builder {
     this.lowest = box.min.y;
     this.floorY = this.lowest - (b.floor.kind === 'void' || b.floor.kind === 'cloud' ? 26 : 12);
     this.world.killY = b.floor.kind === 'void' || b.floor.kind === 'cloud' ? this.lowest - 22 : this.floorY + 0.4;
-    // The land around the route.
-    this.terrain = makeTerrain(this, this.quality);
-    this.scene.add(this.terrain.mesh);
-    this.world.setTerrain(this.terrain, this.areas);
+    const city = b.land && b.land.mode === 'city';
+    if (city) this.city = buildCity(this);
+    else {
+      // The land around the route.
+      this.terrain = makeTerrain(this, this.quality);
+      this.scene.add(this.terrain.mesh);
+      this.world.setTerrain(this.terrain, this.areas);
+    }
     for (const a of this.areas) {
       if (a.kind === 'ramp') continue;
       const f = fwd(a.yaw), r = right(a.yaw);
@@ -508,7 +556,7 @@ export class Builder {
     // Scenery out on the land, then the far backdrop.
     this.B.far = false;
     this.noSolid = true;
-    landscape(this, rnd);
+    if (!city) landscape(this, rnd);
     this.B.far = true;
     b.vista(this, box, rnd);
     this.B.far = false;

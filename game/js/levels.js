@@ -229,12 +229,7 @@ export const LEVELS = [
     },
   },
   {
-    id: 'aurelia', land: {
-      top: 0xd9c9a8, top2: 0xc9b48e, cliff: 0xe8dcc6, cliff2: 0xb89a74, low: 0x7fc8c0, relief: 0.7, upBias: 0.66,
-      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.08 && !far) tower(b.B, q.x, q.y, q.z, 1.5 + rnd() * 1.5, 12 + rnd() * 22, { wall: 0xf6f2ea, window: 0x9feaff, trim: 0xe2b041, glass: 0x5fd8cc }, rnd); else if (k < 0.55) tree(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.4, rnd, { trunk: 0x8a6a48 }); else if (k < 0.7 && !far) lamp(b.B, q.x, q.y, q.z, 1.1, 0xfff1c4, 0xc8a050); },
-      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.6 + rnd(), rnd, 0xe6dccb); },
-      landmark(b, q, rnd) { for (let i = 0; i < 4; i++) tower(b.B, q.x + (rnd() - 0.5) * 18, q.y, q.z + (rnd() - 0.5) * 18, 2.5 + rnd() * 2, 30 + rnd() * 40, { wall: 0xf6f2ea, window: 0x9feaff, trim: 0xe2b041, glass: 0x5fd8cc }, rnd); },
-    },
+    id: 'aurelia', land: { mode: 'city', night: false },
     features: { run: 2, hop: 2, elevator: 3, rail: 3, mover: 2, climb: 2, ring: 1, yard: 1, turn: 2 }, name: 'Aurelia', blurb: 'Vita torn, mässing och turkost glas i guldljus.',
     style: 'slab', seed: 53, gravity: 1,
     sky: { top: 0x3a5fb0, horizon: 0xffc98a, bottom: 0xffe0b0, sun: 0xffd890 },
@@ -243,7 +238,7 @@ export const LEVELS = [
     floor: { kind: 'water', color: 0x2fa8b0 },
     planets: [{ color: 0xffe0c0, size: 60, az: 2.6, el: 0.25, ring: true }],
     music: { root: 196, scale: [0, 2, 4, 5, 7, 9, 11], bpm: 112, wave: 'square' },
-    pal: { top: 0xf4efe4, rock: 0xe6dccb, under: 0xb8ab98, trim: 0xe2b041, light: 0x7ff4ff, seams: 0xd8cdb8, pad: 0x2fd0c0, rampTop: 0xefe6d6 },
+    pal: { top: 0xf4efe4, rock: 0xe6dccb, under: 0xb8ab98, trim: 0xe2b041, light: 0x7ff4ff, seams: 0xd8cdb8, pad: 0x2fd0c0, rampTop: 0xefe6d6, rails: true },
     edge(b, q, rnd) {
       const k = rnd();
       if (k < 0.3) lamp(b.B, q.x, q.y, q.z, 1.1, 0xfff1c4, 0xc8a050);
@@ -414,47 +409,39 @@ export const LEVELS = [
     },
   },
   {
-    id: 'molno', land: {
-      top: 0x8fd06a, top2: 0xb8e07a, cliff: 0xd8b8c8, cliff2: 0xa888a8, low: 0xffe0d0,
-      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.5) tree(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.5, rnd, { trunk: 0x8a6a5a, leaves: [0xff9ac1, 0xffc0d8, 0xffffff] }); else if (k < 0.65) rock(b.B, q.x, q.y, q.z, 0.5, rnd, 0xd8b8c8); else if (!far) for (let i = 0; i < 5; i++) flower(b.B, q.x + (rnd() - 0.5) * 2, q.y, q.z + (rnd() - 0.5) * 2, rnd, b.pal.flowers); },
-      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.8, rnd, 0xc8a8b8); },
-      landmark(b, q, rnd) { cottage(b.B, q.x, q.y, q.z, rnd() * 6, 1.1, rnd, { roof: 0x5a7ad8 }); balloon(b.B, q.x + 6, q.y + 14 + rnd() * 10, q.z, 1.4, rnd); },
-    },
-    features: { run: 2, hop: 2, glide: 3, rail: 3, ring: 2, bounce: 2, mover: 1, climb: 1, yard: 1, turn: 2 }, name: 'Molnö', blurb: 'Himlaöar och luftballonger i solnedgången.',
-    style: 'island', seed: 97, gravity: 1,
-    sky: { top: 0x3a3a9a, horizon: 0xffa070, bottom: 0xffd0a0, sun: 0xffc080 },
-    fog: { color: 0xf8b890, near: 70, far: 360 },
-    sun: { color: 0xffc8a0, intensity: 2.6, dir: [0.8, 0.3, 0.3] }, hemi: { sky: 0xffc0b0, ground: 0x8a6a9a, intensity: 1.1 },
-    floor: { kind: 'cloud', color: 0xffe0d0 },
-    planets: [{ color: 0xffe8d8, size: 70, az: -2.2, el: 0.2 }],
-    music: { root: 207.6, scale: [0, 2, 4, 7, 9, 11], bpm: 96, wave: 'triangle' },
-    pal: { top: 0x8fd06a, top2: 0xb8e07a, edge: 0x6ab055, rock: 0xd8b8c8, rock2: 0xa888a8, tufts: 0x8fd06a, flowers: [0xffffff, 0xff9ac1, 0xffd23c], trim: 0xd8a85a, pad: 0xff6fa8, rampTop: 0xe8d0b0 },
+    id: 'neonia', land: { mode: 'city', night: true },
+    features: { run: 2, hop: 2, rail: 3, mover: 3, elevator: 2, ring: 2, spinner: 1, yard: 1, turn: 2 },
+    name: 'Neonia', blurb: 'En jättestad om natten, full av neon och svävande trafik.',
+    style: 'slab', seed: 131, gravity: 1, stars: true,
+    sky: { top: 0x05071c, horizon: 0x3a1a6a, bottom: 0x6a2a7a, sun: 0xff9adf },
+    fog: { color: 0x1c1440, near: 70, far: 460 },
+    sun: { color: 0xc0b0ff, intensity: 1.5, dir: [0.3, 0.7, -0.4] }, hemi: { sky: 0x7a7aff, ground: 0x3a1a3a, intensity: 1.25 },
+    floor: { kind: 'void', color: 0x05060f },
+    planets: [{ color: 0xff9adf, size: 46, az: 1.2, el: 0.35, ring: true }, { color: 0x9fd8ff, size: 16, az: 0.7, el: 0.5 }],
+    music: { root: 174.6, scale: [0, 3, 5, 7, 10], bpm: 118, wave: 'sawtooth' },
+    pal: { top: 0x3c4560, rock: 0x262c3c, under: 0x161a26, trim: 0xff4fd8, light: 0x4ff6ff, seams: 0x4a5472, pad: 0xff4fd8, rampTop: 0x4a5470, rails: true },
     edge(b, q, rnd) {
       const k = rnd();
-      if (k < 0.3) { tree(b.B, q.x, q.y, q.z, 0.8, rnd, { trunk: 0x8a6a5a, leaves: [0xff9ac1, 0xffc0d8, 0xffffff] }); b.solid(q, 0.3, 3); }
-      else if (k < 0.45) banner(b.B, q.x, q.y, q.z, rnd() * 3, 1, [0xff5d73, 0xffc145, 0x4fc3f7][Math.floor(rnd() * 3)]);
-      else if (k < 0.6) lamp(b.B, q.x, q.y, q.z, 1, 0xfff1c4, 0x8a6a5a);
-      else if (k < 0.75) rock(b.B, q.x, q.y, q.z, 0.4, rnd, 0xd8b8c8);
-      else for (let i = 0; i < 4; i++) flower(b.B, q.x + (rnd() - 0.5), q.y, q.z + (rnd() - 0.5), rnd, b.pal.flowers);
+      if (k < 0.35) lamp(b.B, q.x, q.y, q.z, 1.1, [0xff4fd8, 0x4ff6ff, 0xffb02e][Math.floor(rnd() * 3)], 0x262c3c);
+      else if (k < 0.55) { b.B.add(S.geo.box, 'std', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.9, q.z).multiply(new THREE.Matrix4().makeScale(0.8, 1.8, 0.6)), 0x2e3650); b.B.add(S.geo.box, 'glow', new THREE.Matrix4().makeTranslation(q.x, q.y + 1.2, q.z + 0.31).multiply(new THREE.Matrix4().makeScale(0.6, 0.7, 0.02)), [0xff4fd8, 0x4ff6ff][Math.floor(rnd() * 2)]); b.solid(q, 0.5, 1.8); }
+      else if (k < 0.7) antenna(b.B, q.x, q.y, q.z, 0.45);
+      else if (k < 0.85) { b.B.add(S.geo.cyl24, 'std', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.35, q.z).multiply(new THREE.Matrix4().makeScale(0.7, 0.7, 0.7)), 0x3a4460); tree(b.B, q.x, q.y + 0.7, q.z, 0.5, rnd, { trunk: 0x4a3a4a, leaves: [0x3fd8a0, 0x2fb890, 0x5af0c0] }); }
+      else pipe(b.B, q.x, q.y + 0.3, q.z, q.x + 1.6, q.y + 0.3, q.z + 0.4, 0.18, 0x5a6480);
     },
     vista(b, box, rnd) {
-      scatter(b, box, rnd, 18, 10, 100, (x, y, z) => balloon(b.B, x, y - 10 + rnd() * 30, z, 1.3 + rnd(), rnd), 12);
-      skyIslands(b, box, rnd, 28, (x, y, z) => (rnd() < 0.5 ? tree(b.B, x, y, z, 1.4, rnd, { leaves: [0xff9ac1, 0xffc0d8] }) : cottage(b.B, x, y, z, rnd() * 6, 0.9, rnd, { roof: 0x5a7ad8 })));
-      scatter(b, box, rnd, 30, 40, 170, (x, y, z) => cloud(b.B, x, y + 18 + rnd() * 40, z, 3 + rnd() * 4, rnd, 0xfff0e8), 40);
+      scatter(b, box, rnd, 14, 150, 260, (x, y, z) => tower(b.B, x, y - 60, z, 6 + rnd() * 6, 120 + rnd() * 90, { wall: 0x262c44, window: 0xff9adf, trim: 0x4ff6ff, glass: 0x7c5cff }, rnd), 60);
     },
     script(b) {
       b.start(16, 12)
-        .ground(12, 8).crates('w3').nuts(4)
-        .gap(5).plat(6).gap(5, 1).plat(6).crates('w2')
-        .gap(4).ground(12, 8).checkpoint()
-        .rail(50, -4, 8).ground(12, 8).crates('m2 w2').hint('Långt ner till nästa ö. Håll in ✕ och glid!')
-        .gap(11, -4).ground(10, 7)
-        .ring(16, 1).ground(10, 7).checkpoint()
-        .bounce(6).ground(12, 8).crates('w3 b1')
-        .branch(1, (s) => s.gap(10, -3).plat(5).ring(15, 0).plat(6).gear())
-        .rail(46, 2, -7).ground(12, 8).crates('w4 g1')
-        .corner(70, 5)
-        .mover(15, 4.5, 5, 1).ground(10, 7).gap(6, 1).ground(16, 10).crates('w3');
+        .ground(14, 8).crates('w3').nuts(4).hint('Akta trafiken! Bilarna flyger mellan tornen.')
+        .gap(4).ground(10, 7).gap(4.5, 1).ground(10, 7).crates('m2 w1')
+        .mover(15, 4.5, 4.5).ground(12, 8).checkpoint()
+        .rail(44, -2, 8).ground(12, 8).crates('w4 b1')
+        .corner(-80, 5)
+        .elevator(7, 5).ground(10, 7)
+        .branch(1, (s) => s.gap(5).plat(5).ring(15, 0).plat(5).gap(5, 1).plat(6).gear())
+        .ring(16, 0).ground(12, 8).crates('w3 g1')
+        .mover(15, 4, 4, 1.5).ground(14, 9).crates('m1 w3');
     },
   },
   {
