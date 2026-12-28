@@ -345,7 +345,7 @@ export function makeShip() {
 }
 
 // Crates
-const crateGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.07);
+const crateGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.06);
 export function makeCrateMesh(kind, tex) {
   const map = tex[kind];
   const mat = new THREE.MeshStandardMaterial({

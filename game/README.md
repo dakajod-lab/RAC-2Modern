@@ -12,9 +12,14 @@ finns också en gömd **stjärnkugge** på en sidostig.
 
 Spelet har inga fiender och inga vapen än. Det handlar om hopp, plattformar och lådor.
 
-Varje planet har en huvudväg på ungefär 1,3 km med sex kontrollpunkter och 95 till 160 lådor.
-Testboten spelar en planet från skeppet till portalen på 2,5 till 3,5 minuter, utan att slå sönder
-lådor och utan sidostigar. En människa som också slår sönder lådorna behöver 5 minuter eller mer.
+Varje planet ligger i ett eget landskap med kullar, platåer, raviner och sjöar. Vägen slingrar
+sig fram som stigar och avsatser längs klippor och över raviner, och runt omkring finns skogar,
+byar, torn eller kristaller beroende på planet. Varje huvudväg är ungefär 1,4 km, med sex
+kontrollpunkter och 90 till 165 lådor. Testboten spelar en planet från skeppet till portalen på
+2,5 till 3,5 minuter, utan att slå sönder lådor och utan sidostigar. En människa som också slår
+sönder lådorna behöver längre tid.
+
+![Karta över Vindhem](../docs/images/nilo-map-vindhem.jpg)
 
 ## Spela
 
@@ -68,6 +73,7 @@ förvalt på mobiler.
 |---|---|
 | `js/levels.js` | De tio planeterna: färger, ljus, natur och ett kort manus för varje bana |
 | `js/builder.js` | Lägger ut en bana från manuset och kontrollerar att varje hopp går att klara |
+| `js/terrain.js` | Landskapet: höjder runt vägen, raviner under hoppen, öppet land längre bort |
 | `js/generator.js` | Gör banan lång: lägger till tre akter av delar som planeten har, och styr runt det som redan är byggt |
 | `js/player.js` | Hur Nilo rör sig: spring, hopp, glidning, slag, räls och ringar |
 | `js/world.js` | Kollision mot marken, väggar och plattor som rör sig |

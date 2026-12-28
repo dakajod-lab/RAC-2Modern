@@ -38,7 +38,7 @@ export class Player {
   place(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw;
     this.state = 'normal'; this.rail = null; this.zip = null; this.jumps = 0;
-    this.grounded = false; this.groundC = null; this.gliding = false;
+    this.grounded = false; this.groundC = null; this.gliding = false; this.groundY = p.y;
   }
 
   emit(name, data) { this.events.push({ name, data }); }
@@ -154,6 +154,12 @@ export class Player {
     for (let i = 0; i < steps; i++) {
       let x = this.pos.x + (this.vel.x * dt) / steps, z = this.pos.z + (this.vel.z * dt) / steps;
       [x, z] = world.pushOut(x, z, P.R, this.pos.y, P.H, P.step);
+      // Steep land is a wall: slide along it.
+      if (world.terrainAt(x, z) > this.pos.y + 0.55) {
+        if (world.terrainAt(x, this.pos.z) <= this.pos.y + 0.55) z = this.pos.z;
+        else if (world.terrainAt(this.pos.x, z) <= this.pos.y + 0.55) x = this.pos.x;
+        else { x = this.pos.x; z = this.pos.z; }
+      }
       this.pos.x = x; this.pos.z = z;
     }
     // Vertical.
@@ -182,7 +188,9 @@ export class Player {
       this.grounded = false; this.groundC = null;
     }
     this.pos.y = ny;
-    if (this.pos.y < world.killY) this.emit('fall');
+    if (this.grounded) this.groundY = ny;
+    // Falling far below the last floor, into a ravine, counts as a fall.
+    if (this.pos.y < world.killY || (this.groundY !== undefined && this.pos.y < this.groundY - 12)) this.emit('fall');
     return oldY;
   }
 

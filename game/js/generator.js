@@ -43,7 +43,7 @@ function pick(R, weights) {
 
 // Turn at a round hub to a direction with room ahead. Returns false if every way is blocked.
 function turn(b, R, prefer = 0) {
-  const r = 5, base = [60, 90, 40, 120];
+  const r = 5, base = [60, 90, 40, 120, 150];
   const sign = prefer || (R.chance(0.5) ? 1 : -1);
   const tries = [];
   for (const d of base) tries.push(sign * d, -sign * d);
@@ -57,26 +57,33 @@ function turn(b, R, prefer = 0) {
   return false;
 }
 
-export function extendLevel(b, L, target = 1250) {
-  const R = rng(L.seed * 7919 + 13);
+export function extendLevel(b, L, target = 1320) {
+  const R = rng(L.genSeed ?? L.seed * 7919 + 13);
   const O = ops(b, R, L);
   const acts = 3;
   const startY = b.route[0].p.y;
   let lastTurn = 0;
   for (let a = 0; a < acts; a++) {
     const goal = b.mainLength + (target - b.mainLength) / (acts - a);
-    let guard = 0, fails = 0;
-    while (b.mainLength < goal && guard++ < 80) {
+    let guard = 0, fails = 0, straight = 0;
+    while (b.mainLength < goal && guard++ < 90) {
       let name = pick(R, L.features);
+      // Wind through the land instead of running in a line: turn after a few pieces.
+      if (straight >= 2 + Math.floor(R() * 2)) name = 'turn';
       const y = b.p.y - startY;
       if (y < -8 && ['glide', 'hop', 'run', 'ring'].includes(name)) name = L.features.elevator ? 'elevator' : 'climb';
       if (y > 30 && ['climb', 'elevator', 'bounce', 'ramp'].includes(name)) name = 'run';
       if (name === 'yard' && R.chance(0.6)) name = 'run';
-      if (name === 'turn') { if (turn(b, R, lastTurn ? -lastTurn : 0)) lastTurn = lastTurn ? -lastTurn : 1; continue; }
+      if (name === 'turn') {
+        const sign = R.chance(0.7) ? (lastTurn ? -lastTurn : 1) : (lastTurn || 1);
+        if (turn(b, R, sign)) { lastTurn = sign; straight = 0; }
+        else straight = 0;
+        continue;
+      }
       const op = O[name]();
-      if (b.fits(b.p, b.yaw, op.len, op.hw, op.dy)) { op.go(); fails = 0; continue; }
+      if (b.fits(b.p, b.yaw, op.len, op.hw, op.dy)) { op.go(); fails = 0; straight++; continue; }
       // Blocked straight ahead: turn somewhere free and try again.
-      if (!turn(b, R)) { if (++fails > 3) break; }
+      if (!turn(b, R)) { if (++fails > 6) break; }
     }
     const yard = O.yard();
     if (!b.fits(b.p, b.yaw, yard.len, yard.hw)) turn(b, R);

@@ -25,7 +25,7 @@ const geo = {
   torus: new THREE.TorusGeometry(1, 0.12, 8, 32),
   halfTorus: new THREE.TorusGeometry(1, 0.25, 10, 24, Math.PI),
   plane: new THREE.PlaneGeometry(1, 1),
-  dome: new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+  dome: new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2),
   capsule: new THREE.CapsuleGeometry(0.5, 1, 4, 10),
 };
 const roundBoxes = new Map();
@@ -278,6 +278,7 @@ export function lamp(B, x, y, z, s, glowColor = 0xffe7a8, postColor = 0x2e3745) 
 
 export function cactus(B, x, y, z, s, rnd) {
   const h = (1.6 + rnd() * 1.4) * s, c = rnd() < 0.5 ? 0x4f9a4a : 0x5aa864;
+  if (B.far) { B.add(geo.cyl6, 'std', mat([x, y + h / 2, z], [0, 0, 0], [0.4 * s, h, 0.4 * s]), c); return; }
   B.add(geo.capsule, 'std', mat([x, y + h / 2, z], [0, 0, 0], [0.5 * s, h * 0.55, 0.5 * s]), c, 0.1);
   for (const sd of [-1, 1]) {
     if (rnd() < 0.3) continue;

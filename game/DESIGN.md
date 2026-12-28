@@ -30,6 +30,13 @@ bilder.
   som planeten har: löpsträckor, hoppserier, räls, ringar, hissar och så vidare. Byggaren håller
   reda på utrymmet varje del tar, och generatorn svänger när vägen framåt skulle krocka med något
   som redan finns. Varje akt slutar med en lådgård och en kontrollpunkt.
+- **Ett landskap, inte en korridor.** `js/terrain.js` lägger ett höjdfält under hela planeten.
+  Bredvid vägen finns en plan kant i vägens höjd, sedan antingen en klippa upp till en platå eller
+  ett stup ner i en ravin. Under varje lucka, räls, ring och rörlig platta är marken bortskuren, så
+  att hoppen förblir hopp. Längre bort blir det öppet land med kullar, platåer, dalar och sjöar.
+  Natur och landmärken (väderkvarnar, byar, fyrar, torn, skorstenar, kupoler) står på platåerna.
+  Branta sluttningar fungerar som väggar, och den som faller långt ner i en ravin börjar om vid
+  senaste kontrollpunkten.
 - **Inga omöjliga hopp.** Byggaren varnar för varje hopp som är längre än hjältens räckvidd, och
   botten i testerna spelar varje hopp och åktur med den riktiga fysiken.
 - **Allt är kod.** Figurerna består av enkla former med material. Natur och byggnader slås ihop

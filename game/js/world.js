@@ -2,6 +2,8 @@
 // that move. The hero is a vertical cylinder; floors are the tops of these shapes.
 import * as THREE from 'three';
 
+export const TERRAIN = { terrain: true, top: 0, bottom: -1e9, type: 'terrain' };
+
 export class World {
   constructor() {
     this.colliders = [];
@@ -59,9 +61,36 @@ export class World {
     return c.top;
   }
 
+  // The land, as a floor and as walls. Inside walkways the walkway's own collider counts instead.
+  setTerrain(t, areas) {
+    this.terrain = t;
+    this.areaHash = new Map();
+    for (const a of areas) {
+      const r = Math.hypot(a.hx, a.hz) + 2;
+      for (let i = Math.floor((a.cx - r) / 20); i <= Math.floor((a.cx + r) / 20); i++)
+        for (let j = Math.floor((a.cz - r) / 20); j <= Math.floor((a.cz + r) / 20); j++) {
+          const k = i * 100003 + j; if (!this.areaHash.has(k)) this.areaHash.set(k, []); this.areaHash.get(k).push(a);
+        }
+    }
+  }
+
+  terrainAt(x, z) {
+    if (!this.terrain) return -Infinity;
+    const list = this.areaHash.get(Math.floor(x / 20) * 100003 + Math.floor(z / 20));
+    if (list) for (const a of list) {
+      const dx = x - a.cx, dz = z - a.cz;
+      if (a.round) { if (Math.hypot(dx, dz) < a.hx + 1.5) return -Infinity; continue; }
+      const c = Math.cos(a.yaw), s = Math.sin(a.yaw);
+      if (Math.abs(dx * c - dz * s) < a.hx + 1.5 && Math.abs(dx * s + dz * c) < a.hz + 1.5) return -Infinity;
+    }
+    return this.terrain.height(x, z);
+  }
+
   // The highest floor under (x, z) no higher than maxY. Returns [height, collider].
   ground(x, z, maxY, margin) {
     let best = -Infinity, hit = null;
+    const th = this.terrainAt(x, z);
+    if (th <= maxY) { best = th; hit = TERRAIN; }
     for (const c of this.colliders) {
       if (c.dead || c.noFloor) continue;
       const t = this.topAt(c, x, z, margin);

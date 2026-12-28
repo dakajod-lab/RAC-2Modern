@@ -24,7 +24,7 @@ function scatter(b, box, rnd, n, d0, d1, fn, minGap = 22) {
 // Floating islands with something on top, for the backdrop.
 function skyIslands(b, box, rnd, n, top) {
   scatter(b, box, rnd, n, 20, 110, (x, y, z) => {
-    const r = 4 + rnd() * 8, yy = y + (rnd() - 0.4) * 30;
+    const r = 4 + rnd() * 8, yy = y + 22 + rnd() * 30;
     island(b.B, x, yy, z, r, 4 + r * 0.8, b.pal, Math.floor(rnd() * 1000), rnd, true);
     for (let k = 0; k < Math.floor(r / 2.5); k++) {
       const a = rnd() * Math.PI * 2, d = rnd() * r * 0.7;
@@ -35,7 +35,14 @@ function skyIslands(b, box, rnd, n, top) {
 
 export const LEVELS = [
   {
-    id: 'vindhem', features: { run: 3, hop: 3, longjump: 2, climb: 2, ramp: 1, mover: 2, glide: 1, yard: 1, turn: 2 }, name: 'Vindhem', blurb: 'Gröna kullar, väderkvarnar och tusen blommor.',
+    id: 'vindhem', land: {
+      top: 0x6cc24a, top2: 0x9bd84f, cliff: 0xb08a63, cliff2: 0x8d6b4c, low: 0xd8c59a,
+      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.55) tree(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.6, rnd, b.pal); else if (k < 0.7) rock(b.B, q.x, q.y, q.z, 0.5 + rnd(), rnd, 0x9a8f86); else if (!far) for (let i = 0; i < 5; i++) flower(b.B, q.x + (rnd() - 0.5) * 2, q.y, q.z + (rnd() - 0.5) * 2, rnd, b.pal.flowers); },
+      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.8 + rnd() * 1.2, rnd, 0x9a8f86); },
+      shore(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.5 + rnd(), rnd, 0xb8ad9c); },
+      landmark(b, q, rnd) { if (rnd() < 0.5) { windmillBase(b.B, q.x, q.y, q.z, 1.4, {}); b.windmills.push(V(q.x, q.y + 6.2 * 1.4, q.z + 1.35 * 1.4)); } else { for (let i = 0; i < 3; i++) cottage(b.B, q.x + (i - 1) * 6, q.y, q.z + (i % 2) * 4, rnd() * 0.6, 1, rnd, {}); fence(b.B, q.x - 10, q.z - 5, q.x + 10, q.z - 5, q.y); } },
+    },
+    features: { run: 3, hop: 3, longjump: 2, climb: 2, ramp: 1, mover: 2, glide: 1, yard: 1, turn: 2 }, name: 'Vindhem', blurb: 'Gröna kullar, väderkvarnar och tusen blommor.',
     style: 'island', seed: 11, gravity: 1,
     sky: { top: 0x3f8fe0, horizon: 0xbfe6ff, bottom: 0xe8f6ff, sun: 0xfff2c4 },
     fog: { color: 0xb9dcf6, near: 90, far: 360 },
@@ -82,7 +89,13 @@ export const LEVELS = [
     },
   },
   {
-    id: 'sandara', features: { run: 3, hop: 2, longjump: 2, rail: 3, bounce: 2, mover: 1, climb: 1, yard: 1, turn: 2 }, name: 'Sandara', blurb: 'Röda raviner, basarer och räls över avgrunden.',
+    id: 'sandara', land: {
+      top: 0xe8b77a, top2: 0xf2c98f, cliff: 0xc46a3c, cliff2: 0x8f4a2c, low: 0xd9a066, relief: 1.3,
+      flat(b, q, rnd) { const k = rnd(); if (k < 0.4) cactus(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.5, rnd); else if (k < 0.75) rock(b.B, q.x, q.y, q.z, 0.5 + rnd() * 1.2, rnd, 0xb8673f); },
+      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 1 + rnd() * 1.5, rnd, 0xa85a34); },
+      landmark(b, q, rnd) { if (rnd() < 0.5) arch(b.B, q.x, q.y - 1, q.z, 2 + rnd() * 1.5, rnd() * 3, 0xc46a3c); else for (let i = 0; i < 4; i++) stall(b.B, q.x + (i % 2) * 5, q.y, q.z + Math.floor(i / 2) * 5, rnd() * 3, 1.1, rnd, [0xe8457f, 0x1fb5a8, 0xffd23c, 0x7c5cff]); },
+    },
+    features: { run: 3, hop: 2, longjump: 2, rail: 3, bounce: 2, mover: 1, climb: 1, yard: 1, turn: 2 }, name: 'Sandara', blurb: 'Röda raviner, basarer och räls över avgrunden.',
     style: 'island', seed: 23, gravity: 1,
     sky: { top: 0x3a7bd5, horizon: 0xffd7a0, bottom: 0xffe7c4, sun: 0xffe2a8 },
     fog: { color: 0xf4d2a8, near: 60, far: 300 },
@@ -125,7 +138,14 @@ export const LEVELS = [
     },
   },
   {
-    id: 'mossmyr', features: { run: 2, hop: 3, mover: 3, spinner: 2, bounce: 2, ring: 2, climb: 1, yard: 1, turn: 2 }, name: 'Mossmyr', blurb: 'Jättesvampar, eldflugor och ett grönt träsk.',
+    id: 'mossmyr', land: {
+      top: 0x4f9e43, top2: 0x77b84a, cliff: 0x5d4a3a, cliff2: 0x3f3328, low: 0x2f6a4a,
+      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.35) mushroom(b.B, q.x, q.y, q.z, 0.8 + rnd() * 1.4, rnd, [0xe5484d, 0x9b6cf0, 0xff9a3c][Math.floor(rnd() * 3)]); else if (k < 0.75) tree(b.B, q.x, q.y, q.z, 1 + rnd() * 0.8, rnd, { trunk: 0x4a3a2a, leaves: [0x3f8f4a, 0x2f7a3f, 0x5aa84a] }); else if (!far) for (let i = 0; i < 4; i++) flower(b.B, q.x + (rnd() - 0.5) * 2, q.y, q.z + (rnd() - 0.5) * 2, rnd, b.pal.flowers); },
+      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.8 + rnd(), rnd, 0x6a7a5a); },
+      shore(b, q, rnd) { kelp(b.B, q.x, q.y, q.z, 0.6, rnd); },
+      landmark(b, q, rnd) { mushroom(b.B, q.x, q.y, q.z, 4 + rnd() * 2, rnd, [0xe5484d, 0x9b6cf0, 0x4fc3f7][Math.floor(rnd() * 3)]); },
+    },
+    features: { run: 2, hop: 3, mover: 3, spinner: 2, bounce: 2, ring: 2, climb: 1, yard: 1, turn: 2 }, name: 'Mossmyr', blurb: 'Jättesvampar, eldflugor och ett grönt träsk.',
     style: 'island', seed: 37, gravity: 1,
     sky: { top: 0x1f4f5a, horizon: 0x9fe0b0, bottom: 0xc8f0c8, sun: 0xe8ffc0 },
     fog: { color: 0x9cd6a8, near: 40, far: 240 },
@@ -143,7 +163,7 @@ export const LEVELS = [
       else for (let i = 0; i < 4; i++) flower(b.B, q.x + (rnd() - 0.5), q.y, q.z + (rnd() - 0.5), rnd, b.pal.flowers);
     },
     vista(b, box, rnd) {
-      scatter(b, box, rnd, 40, 10, 90, (x, y, z) => mushroom(b.B, x, y - 14, z, 4 + rnd() * 5, rnd, [0xe5484d, 0x9b6cf0, 0xff9a3c, 0x4fc3f7][Math.floor(rnd() * 4)]), 10);
+      scatter(b, box, rnd, 16, 10, 90, (x, y, z) => mushroom(b.B, x, y - 14, z, 4 + rnd() * 5, rnd, [0xe5484d, 0x9b6cf0, 0xff9a3c, 0x4fc3f7][Math.floor(rnd() * 4)]), 10);
       scatter(b, box, rnd, 30, 15, 100, (x, y, z) => tree(b.B, x, y - 14, z, 4 + rnd() * 3, rnd, { trunk: 0x3a2a1a, leaves: [0x2f7a3f, 0x3f8f4a, 0x1f6a3a] }), 10);
     },
     script(b) {
@@ -163,7 +183,13 @@ export const LEVELS = [
     },
   },
   {
-    id: 'frostheim', features: { run: 2, hop: 2, spinner: 3, ring: 3, rail: 2, elevator: 1, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Frostheim', blurb: 'Snö, isspiror och norrsken över fruset hav.',
+    id: 'frostheim', land: {
+      top: 0xf2f8ff, top2: 0xdceefc, cliff: 0x6a7f9a, cliff2: 0x44556e, low: 0xbfe8f8,
+      flat(b, q, rnd) { const k = rnd(); if (k < 0.6) pine(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.7, rnd, { snow: true, pine: 0x2f6f5a }); else if (k < 0.8) iceSpike(b.B, q.x, q.y, q.z, 0.8 + rnd(), rnd); else rock(b.B, q.x, q.y, q.z, 0.6, rnd, 0x8a9ab0); },
+      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.8 + rnd(), rnd, 0x7a8aa0); },
+      landmark(b, q, rnd) { spire(b.B, q.x, q.y - 2, q.z, 4 + rnd() * 3, 25 + rnd() * 20, { rock: 0xdfeefa, rock2: 0xb8d4ea, top: 0xffffff }, rnd); },
+    },
+    features: { run: 2, hop: 2, spinner: 3, ring: 3, rail: 2, elevator: 1, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Frostheim', blurb: 'Snö, isspiror och norrsken över fruset hav.',
     style: 'island', seed: 41, gravity: 1, stars: true,
     sky: { top: 0x0b1840, horizon: 0x3a7ab0, bottom: 0x8ac4e8, sun: 0xd0f0ff },
     fog: { color: 0x5a8ab8, near: 50, far: 280 },
@@ -203,7 +229,13 @@ export const LEVELS = [
     },
   },
   {
-    id: 'aurelia', features: { run: 2, hop: 2, elevator: 3, rail: 3, mover: 2, climb: 2, ring: 1, yard: 1, turn: 2 }, name: 'Aurelia', blurb: 'Vita torn, mässing och turkost glas i guldljus.',
+    id: 'aurelia', land: {
+      top: 0xd9c9a8, top2: 0xc9b48e, cliff: 0xe8dcc6, cliff2: 0xb89a74, low: 0x7fc8c0, relief: 0.7, upBias: 0.66,
+      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.08 && !far) tower(b.B, q.x, q.y, q.z, 1.5 + rnd() * 1.5, 12 + rnd() * 22, { wall: 0xf6f2ea, window: 0x9feaff, trim: 0xe2b041, glass: 0x5fd8cc }, rnd); else if (k < 0.55) tree(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.4, rnd, { trunk: 0x8a6a48 }); else if (k < 0.7 && !far) lamp(b.B, q.x, q.y, q.z, 1.1, 0xfff1c4, 0xc8a050); },
+      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.6 + rnd(), rnd, 0xe6dccb); },
+      landmark(b, q, rnd) { for (let i = 0; i < 4; i++) tower(b.B, q.x + (rnd() - 0.5) * 18, q.y, q.z + (rnd() - 0.5) * 18, 2.5 + rnd() * 2, 30 + rnd() * 40, { wall: 0xf6f2ea, window: 0x9feaff, trim: 0xe2b041, glass: 0x5fd8cc }, rnd); },
+    },
+    features: { run: 2, hop: 2, elevator: 3, rail: 3, mover: 2, climb: 2, ring: 1, yard: 1, turn: 2 }, name: 'Aurelia', blurb: 'Vita torn, mässing och turkost glas i guldljus.',
     style: 'slab', seed: 53, gravity: 1,
     sky: { top: 0x3a5fb0, horizon: 0xffc98a, bottom: 0xffe0b0, sun: 0xffd890 },
     fog: { color: 0xf0c8a0, near: 70, far: 360 },
@@ -243,7 +275,13 @@ export const LEVELS = [
     },
   },
   {
-    id: 'glodverket', features: { run: 2, hop: 2, mover: 3, spinner: 2, elevator: 2, rail: 2, ring: 1, climb: 1, yard: 1, turn: 2 }, name: 'Glödverket', blurb: 'Ett gjuteri över en sjö av lava.',
+    id: 'glodverket', genSeed: 4, land: {
+      top: 0x6a5850, top2: 0x7a6252, cliff: 0x4a3c38, cliff2: 0x5e4438, low: 0xff7a30, relief: 1.1,
+      flat(b, q, rnd) { const k = rnd(); if (k < 0.15) tank(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.8, [0x8a6a4a, 0x6a7280, 0xa05a3a][Math.floor(rnd() * 3)]); else if (k < 0.3) chimney(b.B, q.x, q.y, q.z, 0.8, 8 + rnd() * 10); else if (k < 0.7) rock(b.B, q.x, q.y, q.z, 0.6 + rnd(), rnd, 0x2a2228); },
+      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 1 + rnd(), rnd, 0x241c1c); },
+      landmark(b, q, rnd) { chimney(b.B, q.x, q.y, q.z, 2, 30 + rnd() * 20); tank(b.B, q.x + 8, q.y, q.z, 2, 0x8a6a4a); tank(b.B, q.x - 7, q.y, q.z + 5, 1.6, 0x6a7280); block(b.B, q.x, q.y, q.z - 12, 14, 12, 10, rnd() * 3, { wall: 0x3a3f4a, window: 0xff9a3a, trim: 0xffb02e }); },
+    },
+    features: { run: 2, hop: 2, mover: 3, spinner: 2, elevator: 2, rail: 2, ring: 1, climb: 1, yard: 1, turn: 2 }, name: 'Glödverket', blurb: 'Ett gjuteri över en sjö av lava.',
     style: 'slab', seed: 67, gravity: 1,
     sky: { top: 0x1a0f1f, horizon: 0x8a3a2a, bottom: 0xff7a3a, sun: 0xffa060 },
     fog: { color: 0x5a2a24, near: 40, far: 240 },
@@ -283,7 +321,14 @@ export const LEVELS = [
     },
   },
   {
-    id: 'korallrev', features: { run: 2, hop: 3, mover: 2, bounce: 2, ring: 3, rail: 2, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Korallrev', blurb: 'Palmöar, fyrar och turkost vatten.',
+    id: 'korallrev', land: {
+      top: 0x7cc65a, top2: 0x9bd06a, cliff: 0x9a8a7a, cliff2: 0x6a5f58, low: 0xf2e0a8, base: -4, relief: 0.9,
+      flat(b, q, rnd) { const k = rnd(); if (k < 0.5) palm(b.B, q.x, q.y, q.z, 1 + rnd() * 0.4, rnd); else if (k < 0.7) rock(b.B, q.x, q.y, q.z, 0.5 + rnd(), rnd, 0xa89888); },
+      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.8 + rnd(), rnd, 0x8a7a6a); },
+      shore(b, q, rnd) { if (rnd() < 0.4) palm(b.B, q.x, q.y, q.z, 1.1, rnd); else rock(b.B, q.x, q.y, q.z, 0.4, rnd, 0xc8b8a0); },
+      landmark(b, q, rnd) { lighthouse(b.B, q.x, q.y, q.z, 1.4); },
+    },
+    features: { run: 2, hop: 3, mover: 2, bounce: 2, ring: 3, rail: 2, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Korallrev', blurb: 'Palmöar, fyrar och turkost vatten.',
     style: 'island', seed: 79, gravity: 1,
     sky: { top: 0x2f8fe8, horizon: 0xa8f0ff, bottom: 0xd8fbff, sun: 0xfff6d0 },
     fog: { color: 0xb8ecff, near: 70, far: 340 },
@@ -325,7 +370,13 @@ export const LEVELS = [
     },
   },
   {
-    id: 'kristall', features: { run: 2, hop: 2, spinner: 3, elevator: 2, ring: 3, rail: 2, climb: 1, yard: 1, turn: 2 }, name: 'Kristallgrottan', blurb: 'Glödande kristaller i en lila natt.',
+    id: 'kristall', land: {
+      top: 0x5a4a7a, top2: 0x6a5a8a, cliff: 0x3a2f55, cliff2: 0x241c3a, low: 0x1a0a30, relief: 1.2,
+      flat(b, q, rnd) { const k = rnd(); if (k < 0.5) crystal(b.B, q.x, q.y, q.z, 0.7 + rnd() * 1.2, rnd, [0xb084f5, 0x6fe0ff, 0xff86d8][Math.floor(rnd() * 3)], [0xd8b0ff, 0x9ff6ff, 0xffb0e8][Math.floor(rnd() * 3)]); else if (k < 0.75) mushroom(b.B, q.x, q.y, q.z, 0.6 + rnd() * 0.6, rnd, 0x4fc3f7, 0xd8c8ff, 0xb0f8ff); },
+      slope(b, q, rnd) { crystal(b.B, q.x, q.y, q.z, 0.6, rnd, 0x8a5ad5, 0xd8b0ff); },
+      landmark(b, q, rnd) { crystal(b.B, q.x, q.y, q.z, 4 + rnd() * 3, rnd, 0x8a5ad5, 0xd8b0ff); },
+    },
+    features: { run: 2, hop: 2, spinner: 3, elevator: 2, ring: 3, rail: 2, climb: 1, yard: 1, turn: 2 }, name: 'Kristallgrottan', blurb: 'Glödande kristaller i en lila natt.',
     style: 'island', seed: 83, gravity: 1, stars: true,
     sky: { top: 0x0d0620, horizon: 0x4a2a7a, bottom: 0x7a4ab0, sun: 0xd0a0ff },
     fog: { color: 0x2a1a4a, near: 35, far: 230 },
@@ -363,7 +414,13 @@ export const LEVELS = [
     },
   },
   {
-    id: 'molno', features: { run: 2, hop: 2, glide: 3, rail: 3, ring: 2, bounce: 2, mover: 1, climb: 1, yard: 1, turn: 2 }, name: 'Molnö', blurb: 'Himlaöar och luftballonger i solnedgången.',
+    id: 'molno', land: {
+      top: 0x8fd06a, top2: 0xb8e07a, cliff: 0xd8b8c8, cliff2: 0xa888a8, low: 0xffe0d0,
+      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.5) tree(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.5, rnd, { trunk: 0x8a6a5a, leaves: [0xff9ac1, 0xffc0d8, 0xffffff] }); else if (k < 0.65) rock(b.B, q.x, q.y, q.z, 0.5, rnd, 0xd8b8c8); else if (!far) for (let i = 0; i < 5; i++) flower(b.B, q.x + (rnd() - 0.5) * 2, q.y, q.z + (rnd() - 0.5) * 2, rnd, b.pal.flowers); },
+      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.8, rnd, 0xc8a8b8); },
+      landmark(b, q, rnd) { cottage(b.B, q.x, q.y, q.z, rnd() * 6, 1.1, rnd, { roof: 0x5a7ad8 }); balloon(b.B, q.x + 6, q.y + 14 + rnd() * 10, q.z, 1.4, rnd); },
+    },
+    features: { run: 2, hop: 2, glide: 3, rail: 3, ring: 2, bounce: 2, mover: 1, climb: 1, yard: 1, turn: 2 }, name: 'Molnö', blurb: 'Himlaöar och luftballonger i solnedgången.',
     style: 'island', seed: 97, gravity: 1,
     sky: { top: 0x3a3a9a, horizon: 0xffa070, bottom: 0xffd0a0, sun: 0xffc080 },
     fog: { color: 0xf8b890, near: 70, far: 360 },
@@ -383,7 +440,7 @@ export const LEVELS = [
     vista(b, box, rnd) {
       scatter(b, box, rnd, 18, 10, 100, (x, y, z) => balloon(b.B, x, y - 10 + rnd() * 30, z, 1.3 + rnd(), rnd), 12);
       skyIslands(b, box, rnd, 28, (x, y, z) => (rnd() < 0.5 ? tree(b.B, x, y, z, 1.4, rnd, { leaves: [0xff9ac1, 0xffc0d8] }) : cottage(b.B, x, y, z, rnd() * 6, 0.9, rnd, { roof: 0x5a7ad8 })));
-      scatter(b, box, rnd, 40, 0, 150, (x, y, z) => cloud(b.B, x, y - 8 + rnd() * 40, z, 3 + rnd() * 4, rnd, 0xfff0e8), 14);
+      scatter(b, box, rnd, 30, 40, 170, (x, y, z) => cloud(b.B, x, y + 18 + rnd() * 40, z, 3 + rnd() * 4, rnd, 0xfff0e8), 40);
     },
     script(b) {
       b.start(16, 12)
@@ -401,7 +458,13 @@ export const LEVELS = [
     },
   },
   {
-    id: 'station', features: { run: 2, hop: 2, longjump: 2, spinner: 2, rail: 3, elevator: 2, ring: 2, mover: 2, bounce: 1, yard: 1, turn: 2 }, name: 'Stjärnstationen', blurb: 'En rymdstation bland stjärnorna. Här hoppar du längre.',
+    id: 'station', land: {
+      top: 0x8a8f98, top2: 0xa0a4aa, cliff: 0x5a5e66, cliff2: 0x44474e, low: 0x2a2c33, relief: 1.1,
+      flat(b, q, rnd) { const k = rnd(); if (k < 0.55) rock(b.B, q.x, q.y, q.z, 0.4 + rnd() * 1.4, rnd, 0x6a6e76); else if (k < 0.62) antenna(b.B, q.x, q.y, q.z, 0.8); else if (k < 0.68) dome(b.B, q.x, q.y, q.z, 2 + rnd() * 2, {}); },
+      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 1 + rnd(), rnd, 0x50545c); },
+      landmark(b, q, rnd) { dome(b.B, q.x, q.y, q.z, 7, {}); dome(b.B, q.x + 11, q.y, q.z + 3, 4, {}); antenna(b.B, q.x - 8, q.y, q.z, 2.4); tank(b.B, q.x + 4, q.y, q.z - 9, 1.2, 0xe8eef3); },
+    },
+    features: { run: 2, hop: 2, longjump: 2, spinner: 2, rail: 3, elevator: 2, ring: 2, mover: 2, bounce: 1, yard: 1, turn: 2 }, name: 'Stjärnstationen', blurb: 'En rymdstation bland stjärnorna. Här hoppar du längre.',
     style: 'slab', seed: 101, gravity: 0.72, stars: true,
     sky: { top: 0x02030a, horizon: 0x1a2a5a, bottom: 0x2a3a7a, sun: 0xe0f0ff },
     fog: { color: 0x0a1230, near: 80, far: 420 },

@@ -8,6 +8,7 @@ import { islandGeo, island, slab, geo, roundBox } from './props.js';
 import { paint } from './batch.js';
 import { makeCrateMesh, makeCheckpoint, makeGoal, makeRing, makeRailMesh, makeStarGear, makeShip, makeNut } from './models.js';
 import { P } from './player.js';
+import { makeTerrain } from './terrain.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -21,7 +22,8 @@ export function canJump(d, dy, g = 1) {
 }
 
 export class Builder {
-  constructor(scene, biome, tex, seed) {
+  constructor(scene, biome, tex, seed, quality = 'high') {
+    this.quality = quality;
     this.scene = scene;
     this.biome = biome;
     this.tex = tex;
@@ -48,7 +50,7 @@ export class Builder {
   }
 
   // Keep track of the space each piece takes, so new pieces don't run into old ones.
-  addCapsule(a, b, hw) { this.capsules.push({ a: a.clone(), b: b.clone(), hw }); }
+  addCapsule(a, b, hw, kind) { this.capsules.push({ a: a.clone(), b: b.clone(), hw, kind }); }
 
   // Would a straight piece from p along yaw, length len, half width hw, rising dy, stay clear?
   fits(p, yaw, len, hw, dy = 0, skip = 2) {
@@ -79,7 +81,7 @@ export class Builder {
     if (kind === 'branchStart') this.inBranch = true;
     if (kind === 'resume') this.inBranch = false;
     if (this.markP && kind !== 'branchStart' && kind !== 'resume') {
-      this.addCapsule(this.markP, this.p, this._w / 2);
+      this.addCapsule(this.markP, this.p, this._w / 2, kind);
       if (!this.inBranch) this.mainLength += this.markP.distanceTo(this.p);
     }
     this.markP = this.p.clone();
@@ -474,6 +476,16 @@ export class Builder {
   // After the script: scenery on the edges of every piece of ground, the backdrop, and the static mesh.
   finish() {
     const b = this.biome, rnd = this.rnd;
+    const box = new THREE.Box3();
+    for (const a of this.areas) box.expandByPoint(V(a.cx, a.y, a.cz));
+    this.bounds = box;
+    this.lowest = box.min.y;
+    this.floorY = this.lowest - (b.floor.kind === 'void' || b.floor.kind === 'cloud' ? 26 : 12);
+    this.world.killY = b.floor.kind === 'void' || b.floor.kind === 'cloud' ? this.lowest - 22 : this.floorY + 0.4;
+    // The land around the route.
+    this.terrain = makeTerrain(this, this.quality);
+    this.scene.add(this.terrain.mesh);
+    this.world.setTerrain(this.terrain, this.areas);
     for (const a of this.areas) {
       if (a.kind === 'ramp') continue;
       const f = fwd(a.yaw), r = right(a.yaw);
@@ -493,16 +505,14 @@ export class Builder {
         b.edge(this, q, rnd, a);
       }
     }
-    // backdrop
-    const box = new THREE.Box3();
-    for (const a of this.areas) box.expandByPoint(V(a.cx, a.y, a.cz));
-    this.bounds = box;
-    this.lowest = box.min.y;
-    this.floorY = this.lowest - (b.floor.kind === 'void' || b.floor.kind === 'cloud' ? 26 : 12);
-    this.world.killY = b.floor.kind === 'void' || b.floor.kind === 'cloud' ? this.lowest - 22 : this.floorY + 0.4;
+    // Scenery out on the land, then the far backdrop.
+    this.B.far = false;
+    this.noSolid = true;
+    landscape(this, rnd);
     this.B.far = true;
     b.vista(this, box, rnd);
     this.B.far = false;
+    this.noSolid = false;
     this.B.build(this.scene);
     return this;
   }
@@ -525,7 +535,35 @@ export class Builder {
   }
 
   // A solid post for a prop, so the hero bumps into trees and rocks.
-  solid(q, r, h) { this.world.cyl(q.x, q.z, r, q.y, q.y + h); }
+  solid(q, r, h) { if (!this.noSolid) this.world.cyl(q.x, q.z, r, q.y, q.y + h); }
 }
 
 export { V };
+
+// Props over the open land: denser and detailed near the route, sparse and simple far away, nothing on
+// the route's shoulders. Each planet says what grows on flat land, on slopes and by the water, and
+// what landmarks stand on its plateaus.
+export function landscape(b, rnd) {
+  const T = b.terrain, L = b.biome, land = L.land || {};
+  const dens = (b.quality === 'high' ? 1 : 0.5) * (land.density ?? 1);
+  const lm = [];
+  for (let z = T.z0 + 6; z < T.z1 - 6; z += 10) {
+    for (let x = T.x0 + 6; x < T.x1 - 6; x += 10) {
+      const px = x + (rnd() - 0.5) * 9, pz = z + (rnd() - 0.5) * 9;
+      const d = T.clearance(px, pz);
+      if (d < 6) continue;
+      const farAway = d > 22;
+      if (rnd() > (farAway ? 0.12 : 0.45) * dens) continue;
+      const y = T.height(px, pz);
+      if (!isFinite(y) || y < b.floorY + 0.6) continue;
+      const g = Math.max(Math.abs(T.height(px + 1.5, pz) - y), Math.abs(T.height(px, pz + 1.5) - y)) / 1.5;
+      const q = V(px, y - 0.1, pz);
+      b.B.far = farAway;
+      if (g > 0.9) { if (land.slope && g < 1.5 && rnd() < 0.5) land.slope(b, q, rnd); continue; }
+      if (y < b.floorY + 3 && land.shore) { land.shore(b, q, rnd); continue; }
+      if (land.landmark && g < 0.15 && d > 18 && d < 140 && rnd() < 0.035 && !lm.some((o) => o.distanceTo(q) < 70)) { lm.push(q); land.landmark(b, q, rnd); continue; }
+      if (land.flat) land.flat(b, q, rnd, farAway); else L.edge(b, q, rnd, { round: true, yaw: rnd() * 6 });
+    }
+  }
+  b.B.far = false;
+}

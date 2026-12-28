@@ -169,6 +169,7 @@ function buildSkyExtras(scene, L) {
     }
   }
   grp.traverse((o) => { o.frustumCulled = false; });
+  grp.userData.sky = true;
   scene.add(grp);
   return grp;
 }
@@ -233,7 +234,7 @@ function loadLevel(i) {
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun); scene.add(sun.target);
 
-  const b = new Builder(scene, L, tex, L.seed);
+  const b = new Builder(scene, L, tex, L.seed, progress.settings.quality);
   L.script(b);
   extendLevel(b, L);
   b.finish();
@@ -598,6 +599,9 @@ function updateCamera(dt, inp) {
   const back = fwd(cam.yaw).multiplyScalar(-Math.cos(cam.pitch) * dist);
   const want = target.clone().add(back).add(new THREE.Vector3(0, Math.sin(cam.pitch) * dist + 0.6, 0));
   want.y = Math.max(want.y, G.world.killY + 3);
+  // Stay above the land, so the camera never ends up inside a hill.
+  const land = G.world.terrain ? G.world.terrain.height(want.x, want.z) : -Infinity;
+  if (want.y < land + 1.5) want.y = land + 1.5;
   const k = 1 - Math.exp(-dt * 9);
   cam.pos.lerp(want, k);
   cam.look.lerp(target, 1 - Math.exp(-dt * 14));
@@ -804,5 +808,36 @@ window.__game = {
   setCam(eye, target) { camera.position.set(...eye); camera.lookAt(...target); G.sky.position.copy(camera.position); },
   showMap, mode: () => mode, cam,
   async bot(i, kinds, trace) { const m = await import('./bot.js'); return m.runBot(window.__game, i, kinds, trace); },
+  // A map from straight above, with everything a map needs to mark. For the planet guide.
+  mapView(i, px) {
+    loadLevel(i); mode = 'play';
+    const G2 = G, caps = G2.route;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const r of caps) { x0 = Math.min(x0, r.p.x); x1 = Math.max(x1, r.p.x); z0 = Math.min(z0, r.p.z); z1 = Math.max(z1, r.p.z); }
+    const m = 45, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, half = Math.max(x1 - x0, z1 - z0) / 2 + m;
+    const cam2 = new THREE.OrthographicCamera(-half, half, half, -half, 1, 3000);
+    cam2.position.set(cx, 1200, cz); cam2.up.set(0, 0, -1); cam2.lookAt(cx, 0, cz);
+    const fog = G2.scene.fog; G2.scene.fog = null; hero.root.visible = false; dot.root.visible = false;
+    G2.sun.position.set(cx + 300, 900, cz + 200); G2.sun.target.position.set(cx, 0, cz);
+    Object.assign(G2.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 100, far: 2500 }); G2.sun.shadow.camera.updateProjectionMatrix();
+    renderer.setSize(px, px, false); composer.setSize(px, px);
+    const hidden = []; G2.scene.traverse((o) => { if ((o.isSprite || o.isPoints || o.userData.sky) && o.visible) { o.visible = false; hidden.push(o); } });
+    const grade = composer.passes[3]; const vig = grade.uniforms.vig.value; grade.uniforms.vig.value = 0;
+    const scene = G2.scene; renderPass.scene = scene; renderPass.camera = cam2; composer.render(); renderPass.camera = camera;
+    grade.uniforms.vig.value = vig; hidden.forEach((o) => { o.visible = true; });
+    G2.scene.fog = fog; hero.root.visible = true; dot.root.visible = true;
+    const P2 = (v) => [+(v.x).toFixed(1), +(v.z).toFixed(1)];
+    let inB = false;
+    return {
+      view: [cx - half, cz - half, 2 * half],
+      route: caps.map((r) => { if (r.kind === 'branchStart') inB = true; if (r.kind === 'resume') inB = false; return { k: r.kind, b: inB, p: P2(r.p) }; }),
+      rails: G2.world.rails.map((rl) => rl.samples.map(P2)),
+      rings: G2.out.rings.map((r) => P2(r.pos)),
+      checkpoints: G2.out.checkpoints.filter((c) => c.mesh).map((c) => P2(c.trigger)),
+      crates: G2.out.crates.map((c) => P2(c.pos)),
+      gear: G2.out.gear ? P2(G2.out.gear.pos) : null, goal: P2(G2.out.goal.pos), start: P2(G2.out.start.pos),
+      length: Math.round(G2.route.reduce((s2, r, k) => (k ? s2 + r.p.distanceTo(G2.route[k - 1].p) : 0), 0)),
+    };
+  },
   async full(i) { const m = await import('./bot.js'); return m.runFull(window.__game, i); },
 };
