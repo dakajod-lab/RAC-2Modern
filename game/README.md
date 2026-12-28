@@ -12,6 +12,10 @@ finns också en gömd **stjärnkugge** på en sidostig.
 
 Spelet har inga fiender och inga vapen än. Det handlar om hopp, plattformar och lådor.
 
+Varje planet har en huvudväg på ungefär 1,3 km med sex kontrollpunkter och 95 till 160 lådor.
+Testboten spelar en planet från skeppet till portalen på 2,5 till 3,5 minuter, utan att slå sönder
+lådor och utan sidostigar. En människa som också slår sönder lådorna behöver 5 minuter eller mer.
+
 ## Spela
 
 Öppna `index.html` via en webbserver, till exempel `python -m http.server` i den här mappen, och gå
@@ -56,12 +60,15 @@ med sig lådorna runt omkring, och **guld** ger guldmuttrar.
 ## Hur det är byggt
 
 Allt är kod: figurerna, lådorna, öarna, husen, träden, himlen och ljuden. Spelet har inga bild-
-eller modellfiler. Det använder [three.js](https://threejs.org) (r170, MIT-licens, i `js/`) för 3D.
+eller modellfiler. Det använder [three.js](https://threejs.org) (r170, MIT-licens, i `js/`) för 3D,
+med glöd, färgjustering och vinjett ovanpå. I pausmenyn kan grafiken ställas på låg, som är
+förvalt på mobiler.
 
 | Fil | Vad |
 |---|---|
 | `js/levels.js` | De tio planeterna: färger, ljus, natur och ett kort manus för varje bana |
 | `js/builder.js` | Lägger ut en bana från manuset och kontrollerar att varje hopp går att klara |
+| `js/generator.js` | Gör banan lång: lägger till tre akter av delar som planeten har, och styr runt det som redan är byggt |
 | `js/player.js` | Hur Nilo rör sig: spring, hopp, glidning, slag, räls och ringar |
 | `js/world.js` | Kollision mot marken, väggar och plattor som rör sig |
 | `js/models.js` | Nilo, Dot, skeppet, lådor, muttrar, stjärnkuggen, kontrollpunkter och portalen |
@@ -74,8 +81,9 @@ Designen och vad den bygger på står i [DESIGN.md](DESIGN.md).
 ## Tester
 
 `tests/run_tests.py` spelar alla tio planeterna i en Chrome utan fönster. En bot gör varje hopp,
-varje räls, varje ring, varje studsplatta och varje rörlig platta med spelets egen fysik. Sedan
-testar den lådorna, stjärnkuggen, kontrollpunkterna, fall och målet. Testerna körs på GitHub vid
+varje räls, varje ring, varje studsplatta och varje rörlig platta med spelets egen fysik. En andra
+bot spelar hela huvudvägen från skeppet till portalen och tar tid, och testet kräver minst två
+minuter. Sedan testar den lådorna, stjärnkuggen, kontrollpunkterna, fall och målet. Testerna körs på GitHub vid
 varje pull request.
 
 ```sh

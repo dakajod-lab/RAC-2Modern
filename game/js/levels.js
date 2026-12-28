@@ -12,6 +12,7 @@ function scatter(b, box, rnd, n, d0, d1, fn, minGap = 22) {
   minGap = Math.max(minGap, 18) + 8;
   const c = box.getCenter(V()), size = box.getSize(V());
   const R = Math.max(size.x, size.z) / 2;
+  n = Math.round(n * Math.min(3, Math.max(1, R / 90)));
   for (let i = 0; i < n; i++) {
     const a = rnd() * Math.PI * 2, d = R * 0.6 + d0 + rnd() * (d1 - d0);
     const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d;
@@ -24,7 +25,7 @@ function scatter(b, box, rnd, n, d0, d1, fn, minGap = 22) {
 function skyIslands(b, box, rnd, n, top) {
   scatter(b, box, rnd, n, 20, 110, (x, y, z) => {
     const r = 4 + rnd() * 8, yy = y + (rnd() - 0.4) * 30;
-    island(b.B, x, yy, z, r, 4 + r * 0.8, b.pal, Math.floor(rnd() * 1000), rnd);
+    island(b.B, x, yy, z, r, 4 + r * 0.8, b.pal, Math.floor(rnd() * 1000), rnd, true);
     for (let k = 0; k < Math.floor(r / 2.5); k++) {
       const a = rnd() * Math.PI * 2, d = rnd() * r * 0.7;
       top(x + Math.cos(a) * d, yy, z + Math.sin(a) * d);
@@ -34,10 +35,10 @@ function skyIslands(b, box, rnd, n, top) {
 
 export const LEVELS = [
   {
-    id: 'vindhem', name: 'Vindhem', blurb: 'Gröna kullar, väderkvarnar och tusen blommor.',
+    id: 'vindhem', features: { run: 3, hop: 3, longjump: 2, climb: 2, ramp: 1, mover: 2, glide: 1, yard: 1, turn: 2 }, name: 'Vindhem', blurb: 'Gröna kullar, väderkvarnar och tusen blommor.',
     style: 'island', seed: 11, gravity: 1,
     sky: { top: 0x3f8fe0, horizon: 0xbfe6ff, bottom: 0xe8f6ff, sun: 0xfff2c4 },
-    fog: { color: 0xcde9ff, near: 70, far: 330 },
+    fog: { color: 0xb9dcf6, near: 90, far: 360 },
     sun: { color: 0xfff1d6, intensity: 2.6, dir: [0.5, 0.85, 0.3] }, hemi: { sky: 0xbfe3ff, ground: 0x6aa84f, intensity: 1.1 },
     floor: { kind: 'water', color: 0x3fb7d6 },
     planets: [{ color: 0xf2d0a0, size: 40, az: 0.6, el: 0.35 }, { color: 0xb9c8ff, size: 18, az: 1.0, el: 0.5, ring: true }],
@@ -55,7 +56,7 @@ export const LEVELS = [
       skyIslands(b, box, rnd, 26, (x, y, z) => (rnd() < 0.6 ? tree(b.B, x, y, z, 1.3, rnd, b.pal) : cottage(b.B, x, y, z, rnd() * 6, 0.9, rnd, {})));
       scatter(b, box, rnd, 12, 30, 90, (x, y, z) => {
         const yy = y - 6 + rnd() * 6;
-        island(b.B, x, yy, z, 9, 10, b.pal, Math.floor(rnd() * 999), rnd);
+        island(b.B, x, yy, z, 9, 10, b.pal, Math.floor(rnd() * 999), rnd, true);
         windmillBase(b.B, x, yy, z, 1.4, {});
         b.windmills.push(V(x, yy + 6.2 * 1.4, z + 1.35 * 1.4));
       });
@@ -77,11 +78,11 @@ export const LEVELS = [
         .gap(4, -1).ground(8, 7)
         .corner(50, 5)
         .ramp(10, 3, 5).ground(12, 8).crates('w4 g1').hint('Håll in ✕ när du faller, så glider du med Dot.')
-        .gap(10, -3).ground(14, 9).nuts(5).goal();
+        .gap(10, -3).ground(14, 9).nuts(5);
     },
   },
   {
-    id: 'sandara', name: 'Sandara', blurb: 'Röda raviner, basarer och räls över avgrunden.',
+    id: 'sandara', features: { run: 3, hop: 2, longjump: 2, rail: 3, bounce: 2, mover: 1, climb: 1, yard: 1, turn: 2 }, name: 'Sandara', blurb: 'Röda raviner, basarer och räls över avgrunden.',
     style: 'island', seed: 23, gravity: 1,
     sky: { top: 0x3a7bd5, horizon: 0xffd7a0, bottom: 0xffe7c4, sun: 0xffe2a8 },
     fog: { color: 0xf4d2a8, near: 60, far: 300 },
@@ -120,11 +121,11 @@ export const LEVELS = [
         .rail(36, -1, -6).ground(12, 8).crates('w3 g1')
         .corner(-50, 5)
         .mover(14, 4.5, 5).ground(10, 7)
-        .gap(4.5, 1).ground(8, 7).crates('b1 w2').gap(4.5, 1).ground(16, 9).crates('w4').goal();
+        .gap(4.5, 1).ground(8, 7).crates('b1 w2').gap(4.5, 1).ground(16, 9).crates('w4');
     },
   },
   {
-    id: 'mossmyr', name: 'Mossmyr', blurb: 'Jättesvampar, eldflugor och ett grönt träsk.',
+    id: 'mossmyr', features: { run: 2, hop: 3, mover: 3, spinner: 2, bounce: 2, ring: 2, climb: 1, yard: 1, turn: 2 }, name: 'Mossmyr', blurb: 'Jättesvampar, eldflugor och ett grönt träsk.',
     style: 'island', seed: 37, gravity: 1,
     sky: { top: 0x1f4f5a, horizon: 0x9fe0b0, bottom: 0xc8f0c8, sun: 0xe8ffc0 },
     fog: { color: 0x9cd6a8, near: 40, far: 240 },
@@ -158,11 +159,11 @@ export const LEVELS = [
         .bounce(5).ground(12, 8).crates('w4 g1').hint('Tryck R1 (E) nära en ring, så svingar du dig över.')
         .corner(-60, 5)
         .ring(14, 0).ground(12, 8).crates('w3')
-        .gap(5, -1).plat(6).gap(5, 0).plat(6).gap(5, 1).ground(16, 9).crates('m1 w2').goal();
+        .gap(5, -1).plat(6).gap(5, 0).plat(6).gap(5, 1).ground(16, 9).crates('m1 w2');
     },
   },
   {
-    id: 'frostheim', name: 'Frostheim', blurb: 'Snö, isspiror och norrsken över fruset hav.',
+    id: 'frostheim', features: { run: 2, hop: 2, spinner: 3, ring: 3, rail: 2, elevator: 1, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Frostheim', blurb: 'Snö, isspiror och norrsken över fruset hav.',
     style: 'island', seed: 41, gravity: 1, stars: true,
     sky: { top: 0x0b1840, horizon: 0x3a7ab0, bottom: 0x8ac4e8, sun: 0xd0f0ff },
     fog: { color: 0x5a8ab8, near: 50, far: 280 },
@@ -198,11 +199,11 @@ export const LEVELS = [
         .elevator(6, 5).ground(12, 8).crates('w3 g1')
         .corner(-40, 5)
         .ring(15, -1).ground(10, 7)
-        .gap(6.5, 0).ground(16, 9).crates('w3').goal();
+        .gap(6.5, 0).ground(16, 9).crates('w3');
     },
   },
   {
-    id: 'aurelia', name: 'Aurelia', blurb: 'Vita torn, mässing och turkost glas i guldljus.',
+    id: 'aurelia', features: { run: 2, hop: 2, elevator: 3, rail: 3, mover: 2, climb: 2, ring: 1, yard: 1, turn: 2 }, name: 'Aurelia', blurb: 'Vita torn, mässing och turkost glas i guldljus.',
     style: 'slab', seed: 53, gravity: 1,
     sky: { top: 0x3a5fb0, horizon: 0xffc98a, bottom: 0xffe0b0, sun: 0xffd890 },
     fog: { color: 0xf0c8a0, near: 70, far: 360 },
@@ -238,11 +239,11 @@ export const LEVELS = [
         .stairs(5, 0.6, 1.8, 5).ground(10, 7)
         .rail(44, -4, 8).ground(12, 8).crates('w3 g1')
         .corner(60, 5)
-        .gap(5, 1).plat(5).gap(5, 1).plat(5).gap(5, 0).ground(18, 10).crates('w4').goal();
+        .gap(5, 1).plat(5).gap(5, 1).plat(5).gap(5, 0).ground(18, 10).crates('w4');
     },
   },
   {
-    id: 'glodverket', name: 'Glödverket', blurb: 'Ett gjuteri över en sjö av lava.',
+    id: 'glodverket', features: { run: 2, hop: 2, mover: 3, spinner: 2, elevator: 2, rail: 2, ring: 1, climb: 1, yard: 1, turn: 2 }, name: 'Glödverket', blurb: 'Ett gjuteri över en sjö av lava.',
     style: 'slab', seed: 67, gravity: 1,
     sky: { top: 0x1a0f1f, horizon: 0x8a3a2a, bottom: 0xff7a3a, sun: 0xffa060 },
     fog: { color: 0x5a2a24, near: 40, far: 240 },
@@ -278,11 +279,11 @@ export const LEVELS = [
         .gap(5, 1).ground(8, 6).gap(5, -1).ground(8, 6).crates('w3 b1')
         .corner(-70, 5)
         .ring(16, 0).ground(10, 7).crates('w3 g1')
-        .mover(15, 4, 4.5).ground(16, 10).crates('m1 w3').goal();
+        .mover(15, 4, 4.5).ground(16, 10).crates('m1 w3');
     },
   },
   {
-    id: 'korallrev', name: 'Korallrev', blurb: 'Palmöar, fyrar och turkost vatten.',
+    id: 'korallrev', features: { run: 2, hop: 3, mover: 2, bounce: 2, ring: 3, rail: 2, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Korallrev', blurb: 'Palmöar, fyrar och turkost vatten.',
     style: 'island', seed: 79, gravity: 1,
     sky: { top: 0x2f8fe8, horizon: 0xa8f0ff, bottom: 0xd8fbff, sun: 0xfff6d0 },
     fog: { color: 0xb8ecff, near: 70, far: 340 },
@@ -302,10 +303,10 @@ export const LEVELS = [
     vista(b, box, rnd) {
       scatter(b, box, rnd, 30, 10, 120, (x, y, z) => {
         const yy = b.floorY + 0.2, r = 4 + rnd() * 8;
-        island(b.B, x, yy + 1, z, r, 4, b.pal, Math.floor(rnd() * 999), rnd);
+        island(b.B, x, yy + 1, z, r, 4, b.pal, Math.floor(rnd() * 999), rnd, true);
         for (let i = 0; i < Math.floor(r / 3); i++) palm(b.B, x + (rnd() - 0.5) * r, yy + 1, z + (rnd() - 0.5) * r, 1.4, rnd);
       }, 12);
-      scatter(b, box, rnd, 5, 30, 90, (x, y, z) => { const yy = b.floorY + 1; island(b.B, x, yy, z, 5, 4, b.pal, 5, rnd); lighthouse(b.B, x, yy, z, 1.3); }, 25);
+      scatter(b, box, rnd, 5, 30, 90, (x, y, z) => { const yy = b.floorY + 1; island(b.B, x, yy, z, 5, 4, b.pal, 5, rnd, true); lighthouse(b.B, x, yy, z, 1.3); }, 25);
       scatter(b, box, rnd, 10, 10, 90, (x, y, z) => boat(b.B, x, b.floorY + 0.2, z, rnd() * 6, 1.2), 12);
       scatter(b, box, rnd, 14, 60, 160, (x, y, z) => cloud(b.B, x, y + 30 + rnd() * 30, z, 3 + rnd() * 2, rnd), 30);
     },
@@ -320,11 +321,11 @@ export const LEVELS = [
         .branch(1, (s) => s.gap(5, -1).plat(5).gap(6, 0).plat(5).crates('w2').gap(6, 1).plat(6).gear())
         .rail(38, -2, 7).ground(12, 8).crates('w4 g1')
         .corner(-60, 5)
-        .gap(6, 0).plat(5).mover(14, 4, 4).plat(6).gap(5, 1).ground(16, 10).crates('w3').goal();
+        .gap(6, 0).plat(5).mover(14, 4, 4).plat(6).gap(5, 1).ground(16, 10).crates('w3');
     },
   },
   {
-    id: 'kristall', name: 'Kristallgrottan', blurb: 'Glödande kristaller i en lila natt.',
+    id: 'kristall', features: { run: 2, hop: 2, spinner: 3, elevator: 2, ring: 3, rail: 2, climb: 1, yard: 1, turn: 2 }, name: 'Kristallgrottan', blurb: 'Glödande kristaller i en lila natt.',
     style: 'island', seed: 83, gravity: 1, stars: true,
     sky: { top: 0x0d0620, horizon: 0x4a2a7a, bottom: 0x7a4ab0, sun: 0xd0a0ff },
     fog: { color: 0x2a1a4a, near: 35, far: 230 },
@@ -358,11 +359,11 @@ export const LEVELS = [
         .branch(-1, (s) => s.gap(5).plat(5).elevator(6, 4.5).plat(5).gap(5).plat(6).gear())
         .rail(40, -3, -6).ground(12, 8).crates('m1 w2')
         .corner(-60, 5)
-        .gap(6, 1).plat(5).gap(6, 0).ground(16, 10).crates('w3').goal();
+        .gap(6, 1).plat(5).gap(6, 0).ground(16, 10).crates('w3');
     },
   },
   {
-    id: 'molno', name: 'Molnö', blurb: 'Himlaöar och luftballonger i solnedgången.',
+    id: 'molno', features: { run: 2, hop: 2, glide: 3, rail: 3, ring: 2, bounce: 2, mover: 1, climb: 1, yard: 1, turn: 2 }, name: 'Molnö', blurb: 'Himlaöar och luftballonger i solnedgången.',
     style: 'island', seed: 97, gravity: 1,
     sky: { top: 0x3a3a9a, horizon: 0xffa070, bottom: 0xffd0a0, sun: 0xffc080 },
     fog: { color: 0xf8b890, near: 70, far: 360 },
@@ -396,11 +397,11 @@ export const LEVELS = [
         .branch(1, (s) => s.gap(10, -3).plat(5).ring(15, 0).plat(6).gear())
         .rail(46, 2, -7).ground(12, 8).crates('w4 g1')
         .corner(70, 5)
-        .mover(15, 4.5, 5, 1).ground(10, 7).gap(6, 1).ground(16, 10).crates('w3').goal();
+        .mover(15, 4.5, 5, 1).ground(10, 7).gap(6, 1).ground(16, 10).crates('w3');
     },
   },
   {
-    id: 'station', name: 'Stjärnstationen', blurb: 'En rymdstation bland stjärnorna. Här hoppar du längre.',
+    id: 'station', features: { run: 2, hop: 2, longjump: 2, spinner: 2, rail: 3, elevator: 2, ring: 2, mover: 2, bounce: 1, yard: 1, turn: 2 }, name: 'Stjärnstationen', blurb: 'En rymdstation bland stjärnorna. Här hoppar du längre.',
     style: 'slab', seed: 101, gravity: 0.72, stars: true,
     sky: { top: 0x02030a, horizon: 0x1a2a5a, bottom: 0x2a3a7a, sun: 0xe0f0ff },
     fog: { color: 0x0a1230, near: 80, far: 420 },
@@ -436,7 +437,7 @@ export const LEVELS = [
         .branch(1, (s) => s.gap(6, 1).plat(5).gap(6, 1).plat(5).ring(15, 0).plat(6).gear())
         .rail(50, -3, -8).ground(12, 8).crates('w4 g1').checkpoint()
         .corner(60, 5)
-        .gap(7, 2).plat(5).gap(7, 0).plat(5).bounce(6).ground(18, 12).crates('w4 m1').goal();
+        .gap(7, 2).plat(5).gap(7, 0).plat(5).bounce(6).ground(18, 12).crates('w4 m1');
     },
   },
 ];

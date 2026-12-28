@@ -2,12 +2,18 @@
 import * as THREE from 'three';
 import { LEVELS } from './levels.js';
 import { Builder } from './builder.js';
+import { extendLevel } from './generator.js';
 import { Player, P } from './player.js';
 import { makeHero, animateHero, makeDot, animateDot, makeCrateMesh, makeNut } from './models.js';
 import { makeTextures } from './textures.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { fwd, clamp, lerp, angleDiff } from './util.js';
+import { EffectComposer } from './addons/postprocessing/EffectComposer.js';
+import { RenderPass } from './addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from './addons/postprocessing/OutputPass.js';
+import { ShaderPass } from './addons/postprocessing/ShaderPass.js';
 
 const TEST = new URLSearchParams(location.search).has('test');
 const MOBILE = matchMedia('(pointer: coarse)').matches;
@@ -27,8 +33,29 @@ function resize() {
   const w = $('game').clientWidth || innerWidth, h = $('game').clientHeight || innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize); resize();
 const pmrem = new THREE.PMREMGenerator(renderer);
+
+// Post-processing: soft glow on bright things, then a gentle grade and vignette.
+const GRADE = {
+  uniforms: { tDiffuse: { value: null }, sat: { value: 1.12 }, vig: { value: 0.28 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float sat, vig; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+      c.rgb = mix(vec3(l), c.rgb, sat); c.rgb = (c.rgb - 0.5) * 1.05 + 0.5;
+      float d = distance(vUv, vec2(0.5)); c.rgb *= 1.0 - vig * smoothstep(0.3, 0.85, d);
+      gl_FragColor = c; }`,
+};
+const target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: MOBILE ? 0 : 4 });
+const composer = new EffectComposer(renderer, target);
+const renderPass = new RenderPass(new THREE.Scene(), camera);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.86);
+composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE));
+function resizeComposer() {
+  const w = $('game').clientWidth || innerWidth, h = $('game').clientHeight || innerHeight;
+  composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+  bloom.resolution.set(w / 2, h / 2);
+}
+addEventListener('resize', () => { resize(); resizeComposer(); }); resize(); resizeComposer();
 
 const tex = makeTextures();
 const input = new Input(renderer.domElement);
@@ -43,6 +70,7 @@ let progress = { unlocked: 1, best: {} };
 try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.best) progress = s; } catch (e) { /* no storage */ }
 const hotData = window.claude?.hot?.data;
 if (hotData && hotData.progress) progress = hotData.progress;
+progress.settings ||= { quality: MOBILE ? 'low' : 'high' };
 function save() {
   try { localStorage.setItem(SAVE, JSON.stringify(progress)); } catch (e) { /* no storage */ }
 }
@@ -151,10 +179,13 @@ function makeFloor(L, y) {
   const geo = new THREE.PlaneGeometry(4000, 4000);
   let m;
   const map = (t) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(120, 120); c.needsUpdate = true; return c; };
-  if (k === 'water') m = new THREE.MeshStandardMaterial({ color: L.floor.color, map: map(tex.water), roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.92 });
+  if (k === 'water') {
+    const n = tex.waterNormal.clone(); n.repeat.set(220, 220); n.needsUpdate = true;
+    m = new THREE.MeshStandardMaterial({ color: L.floor.color, normalMap: n, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.14, metalness: 0.0, transparent: true, opacity: 0.94, envMapIntensity: 0.65 });
+  }
   else if (k === 'lava') m = new THREE.MeshStandardMaterial({ color: 0x331008, emissive: 0xffffff, emissiveMap: map(tex.lava), emissiveIntensity: 0.95, roughness: 0.8 });
   else if (k === 'sand') m = new THREE.MeshStandardMaterial({ color: L.floor.color, map: map(tex.water), roughness: 1 });
-  else if (k === 'ice') m = new THREE.MeshStandardMaterial({ color: L.floor.color, map: map(tex.water), roughness: 0.05, metalness: 0.3 });
+  else if (k === 'ice') { const n = tex.waterNormal.clone(); n.repeat.set(90, 90); n.needsUpdate = true; m = new THREE.MeshStandardMaterial({ color: L.floor.color, normalMap: n, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.08, metalness: 0.2 }); }
   else m = new THREE.MeshStandardMaterial({ color: L.floor.color, map: map(tex.cloud), roughness: 1, transparent: true, opacity: 0.95 });
   const mesh = new THREE.Mesh(geo, m);
   mesh.rotation.x = -Math.PI / 2; mesh.position.y = y; mesh.receiveShadow = k !== 'lava';
@@ -204,6 +235,7 @@ function loadLevel(i) {
 
   const b = new Builder(scene, L, tex, L.seed);
   L.script(b);
+  extendLevel(b, L);
   b.finish();
   if (b.warnings.length) console.warn(L.id, b.warnings);
   const floor = makeFloor(L, b.floorY); if (floor) scene.add(floor);
@@ -229,6 +261,14 @@ function loadLevel(i) {
     g.position.copy(p); scene.add(g); return g;
   });
 
+  for (const c of b.B.clouds || []) {
+    for (let k = 0; k < 4; k++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.puff, color: c.color, transparent: true, depthWrite: false, opacity: 0.92 }));
+      sp.position.set(c.x + (k - 1.5) * c.s * 3.2, c.y + Math.sin(k * 2.1) * c.s * 0.6, c.z + Math.cos(k * 1.7) * c.s * 1.5);
+      sp.scale.set(c.s * 9, c.s * 5, 1);
+      scene.add(sp);
+    }
+  }
   const particles = makeParticles(L.id); scene.add(particles);
   scene.add(blob); scene.add(tether); tether.visible = false;
   scene.add(hero.root); scene.add(dot.root);
@@ -506,6 +546,7 @@ function update(dt, inp) {
 
   // floor and particles
   if (G.floor && G.floor.material.map) G.floor.material.map.offset.x += dt * 0.01;
+  if (G.floor && G.floor.material.normalMap && G.L.floor.kind === 'water') { G.floor.material.normalMap.offset.x += dt * 0.004; G.floor.material.normalMap.offset.y += dt * 0.0025; }
   if (G.floor && G.floor.material.emissiveMap) { G.floor.material.emissiveMap.offset.y += dt * 0.006; G.floor.material.emissiveIntensity = 0.9 + Math.sin(time * 1.5) * 0.12; }
   const pp = G.particles.geometry.attributes.position, pd = G.particles.userData.drift;
   for (let i = 0; i < pp.count; i++) {
@@ -658,6 +699,11 @@ $('btn-resume').addEventListener('click', () => pause(false));
 $('btn-restart').addEventListener('click', () => { pause(false); G.fade = 1; });
 $('btn-quit').addEventListener('click', showMap);
 $('btn-sound').addEventListener('click', () => { audio.start(); $('btn-sound').textContent = audio.toggle() ? 'Ljud: på' : 'Ljud: av'; });
+$('btn-gfx').textContent = progress.settings.quality === 'high' ? 'Grafik: hög' : 'Grafik: låg';
+$('btn-gfx').addEventListener('click', () => {
+  progress.settings.quality = progress.settings.quality === 'high' ? 'low' : 'high'; save();
+  $('btn-gfx').textContent = progress.settings.quality === 'high' ? 'Grafik: hög' : 'Grafik: låg';
+});
 $('btn-unlock').addEventListener('click', () => { progress.unlocked = LEVELS.length; save(); buildMap(); focusButtons(); });
 $('btn-back').addEventListener('click', () => { mode = 'title'; show('title'); });
 $('pause-btn').addEventListener('click', () => pause(true));
@@ -713,8 +759,9 @@ function frame() {
   if (!TEST) requestAnimationFrame(frame);
 }
 function render() {
-  if (G) renderer.render(G.scene, camera);
-  else renderer.render(titleScene, camera);
+  const scene = G ? G.scene : titleScene;
+  if (progress.settings.quality === 'high') { renderPass.scene = scene; composer.render(); }
+  else renderer.render(scene, camera);
 }
 
 // A planet spinning behind the title screen.
@@ -753,9 +800,9 @@ window.__game = {
   step(frames = 1, inp = {}, dt = 1 / 60) { for (let i = 0; i < frames; i++) update(dt, { ...noInput, ...inp }); },
   render() { render(); },
   frame() { frame(); },
-  warnings(i) { const sc = new THREE.Scene(); const b = new Builder(sc, LEVELS[i], tex, LEVELS[i].seed); LEVELS[i].script(b); b.finish(); dispose(sc); return { warnings: b.warnings, route: b.route.length, crates: b.out.crates.length, gear: !!b.out.gear, goal: !!b.out.goal }; },
+  warnings(i) { const sc = new THREE.Scene(); const b = new Builder(sc, LEVELS[i], tex, LEVELS[i].seed); LEVELS[i].script(b); extendLevel(b, LEVELS[i]); b.finish(); dispose(sc); return { warnings: b.warnings, route: b.route.length, crates: b.out.crates.length, gear: !!b.out.gear, goal: !!b.out.goal, length: Math.round(b.mainLength), checkpoints: b.out.checkpoints.length }; },
   setCam(eye, target) { camera.position.set(...eye); camera.lookAt(...target); G.sky.position.copy(camera.position); },
   showMap, mode: () => mode, cam,
   async bot(i, kinds, trace) { const m = await import('./bot.js'); return m.runBot(window.__game, i, kinds, trace); },
-  async trace(i, kinds) { const m = await import('./bot.js'); const tr = []; const r = m.runBot(window.__game, i, kinds, tr); return { r, tr }; },
+  async full(i) { const m = await import('./bot.js'); return m.runFull(window.__game, i); },
 };

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from './addons/RoundedBoxGeometry.js';
 import { fbm, mat } from './util.js';
 import { paint } from './batch.js';
+import { mergeVertices } from './addons/BufferGeometryUtils.js';
 
 const C = new THREE.Color();
 const mix = (a, b, t) => C.set(a).lerp(new THREE.Color(b), t);
@@ -13,6 +14,7 @@ const geo = {
   cyl: new THREE.CylinderGeometry(1, 1, 1, 14),
   cyl6: new THREE.CylinderGeometry(1, 1, 1, 6),
   cyl24: new THREE.CylinderGeometry(1, 1, 1, 24),
+  band: new THREE.CylinderGeometry(1, 1, 1, 16, 1, true),
   cone: new THREE.ConeGeometry(1, 1, 12),
   cone7: new THREE.ConeGeometry(1, 1, 7),
   sphere: new THREE.SphereGeometry(1, 16, 12),
@@ -38,17 +40,46 @@ const prism = (() => {
 })();
 const tuft = (() => {
   const g = new THREE.BufferGeometry();
-  const v = [];
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI;
-    const dx = Math.cos(a) * 0.3, dz = Math.sin(a) * 0.3;
-    v.push(-dx, 0, -dz, dx, 0, dz, 0, 1, 0);
+  const v = [], c = [];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + i, lean = 0.25 + (i % 3) * 0.12;
+    const bx = Math.cos(a) * 0.12, bz = Math.sin(a) * 0.12, w = 0.06;
+    const px = -Math.sin(a) * w, pz = Math.cos(a) * w;
+    const tx = bx + Math.cos(a) * lean, tz = bz + Math.sin(a) * lean, th = 0.75 + (i % 2) * 0.35;
+    v.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, tx, th, tz);
+    c.push(0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 1.25, 1.25, 1.2);
   }
   g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
   g.computeVertexNormals();
   const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
   return g;
 })();
+
+// Soft, lumpy shapes for tree tops and bushes: a few fixed variants, shaded darker underneath.
+const blobs = [0, 1, 2].map((k) => {
+  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('normal').deleteAttribute('uv'));
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const n = 1 + (fbm(x * 1.8 + k * 5, z * 1.8 + y * 1.3, 3) - 0.5) * 0.45;
+    p.setXYZ(i, x * n, y * n * 0.9, z * n);
+  }
+  g.computeVertexNormals();
+  return paint(g, (col, x, y) => { const t = Math.min(1, Math.max(0, (y + 1) / 2)); col.setRGB(0.6 + t * 0.55, 0.6 + t * 0.55, 0.6 + t * 0.5); });
+});
+// Rounded rocks.
+const stones = [0, 1, 2].map((k) => {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const n = 1 + (fbm(x * 2 + k * 7, z * 2 + y, 2) - 0.5) * 0.5;
+    p.setXYZ(i, x * n, y * n, z * n);
+  }
+  g.computeVertexNormals();
+  return paint(g, (col, x, y) => { const t = (y + 1) / 2; col.setRGB(0.7 + t * 0.4, 0.7 + t * 0.4, 0.7 + t * 0.4); });
+});
 
 // A floating island: flat top at y = 0, rock below, fringe of grass. Returns a coloured geometry.
 export function islandGeo(r, depth, pal, seed = 1, segs = 22) {
@@ -97,18 +128,30 @@ export function islandGeo(r, depth, pal, seed = 1, segs = 22) {
   return g;
 }
 
-export function island(B, x, y, z, r, depth, pal, seed, rnd) {
-  B.add(islandGeo(r, depth, pal, seed), 'flat', mat([x, y, z], [0, seed * 1.7, 0]), 0xffffff, 0.06);
+export function island(B, x, y, z, r, depth, pal, seed, rnd, far = false) {
+  const g = islandGeo(r, depth, pal, seed, r > 6 ? 34 : 26);
+  const m = mat([x, y, z], [0, seed * 1.7, 0]);
+  // The top (first triangles of the fan, then the grass lip) is smooth, the cliffs below faceted.
+  const segs = r > 6 ? 34 : 26, topCount = segs * 3 * 3;
+  const pos = g.attributes.position.array, col = g.attributes.color.array;
+  const top = new THREE.BufferGeometry(), side = new THREE.BufferGeometry();
+  top.setAttribute('position', new THREE.Float32BufferAttribute(pos.slice(0, topCount * 3), 3));
+  top.setAttribute('color', new THREE.Float32BufferAttribute(col.slice(0, topCount * 3), 3));
+  side.setAttribute('position', new THREE.Float32BufferAttribute(pos.slice(topCount * 3), 3));
+  side.setAttribute('color', new THREE.Float32BufferAttribute(col.slice(topCount * 3), 3));
+  const topS = mergeVertices(top, 1e-3); topS.computeVertexNormals(); side.computeVertexNormals();
+  B.add(topS, 'std', m, 0xffffff, 0.02);
+  B.add(side, 'flat', m, 0xffffff, 0.06);
   // grass tufts and flowers on top
-  if (pal.tufts) {
-    const n = Math.floor(r * r * 1.3);
+  if (pal.tufts && !far) {
+    const n = Math.floor(r * r * 0.75);
     for (let i = 0; i < n; i++) {
       const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * r * 0.94;
       const s = 0.16 + rnd() * 0.26;
       B.add(tuft, 'foliage', mat([x + Math.cos(a) * d, y, z + Math.sin(a) * d], [0, rnd() * 3, 0], [s, s * (0.8 + rnd() * 0.8), s]), rnd() < 0.5 ? pal.tufts : pal.top2 || pal.tufts, 0.2);
     }
   }
-  if (pal.flowers && r > 2.5) {
+  if (pal.flowers && r > 2.5 && !far) {
     const n = Math.floor(r * 0.8);
     for (let i = 0; i < n; i++) {
       const a = rnd() * Math.PI * 2, d = (0.5 + rnd() * 0.45) * r;
@@ -142,18 +185,23 @@ export function flower(B, x, y, z, rnd, colors) {
   B.add(geo.cyl, 'std', mat([x, y + h / 2, z], [0, 0, 0], [0.02, h, 0.02]), 0x3f8f3a);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    B.add(geo.sphereLo, 'std', mat([x + Math.cos(a) * 0.07, y + h, z + Math.sin(a) * 0.07], [0, 0, 0], [0.07, 0.03, 0.07]), c);
+    B.add(geo.octa, 'std', mat([x + Math.cos(a) * 0.07, y + h, z + Math.sin(a) * 0.07], [0, a, 0], [0.07, 0.025, 0.05]), c);
   }
-  B.add(geo.sphereLo, 'std', mat([x, y + h + 0.01, z], [0, 0, 0], 0.045), 0xffe066);
+  B.add(geo.ico, 'std', mat([x, y + h + 0.01, z], [0, 0, 0], 0.045), 0xffe066);
 }
 
 export function tree(B, x, y, z, s, rnd, pal) {
   const h = (2.2 + rnd() * 1.4) * s;
   B.add(geo.cyl, 'std', mat([x, y + h / 2, z], [0, 0, (rnd() - 0.5) * 0.1], [0.18 * s, h, 0.18 * s]), pal.trunk || 0x7a5232, 0.1);
   const leaf = pal.leaves || [0x58b947, 0x3f9a3c, 0x7ccf52];
-  for (let i = 0; i < 4; i++) {
-    const r = (0.8 + rnd() * 0.5) * s;
-    B.add(geo.ico, 'flat', mat([x + (rnd() - 0.5) * 1.1 * s, y + h + (rnd() - 0.2) * 0.9 * s, z + (rnd() - 0.5) * 1.1 * s], [rnd() * 3, rnd() * 3, 0], r), leaf[i % leaf.length], 0.12);
+  if (B.far) {
+    B.add(stones[0], 'std', mat([x, y + h + 0.2 * s, z], [0, rnd() * 3, 0], [1.5 * s, 1.3 * s, 1.5 * s]), leaf[0], 0.05);
+    return;
+  }
+  B.add(blobs[0], 'std', mat([x, y + h + 0.2 * s, z], [0, rnd() * 3, 0], 1.25 * s), leaf[0], 0.03);
+  for (let i = 0; i < 3; i++) {
+    const r = (0.7 + rnd() * 0.35) * s, a = (i / 3) * Math.PI * 2 + rnd();
+    B.add(blobs[(i + 1) % 3], 'std', mat([x + Math.cos(a) * 0.8 * s, y + h - 0.1 * s + rnd() * 0.6 * s, z + Math.sin(a) * 0.8 * s], [0, rnd() * 3, 0], r), leaf[(i + 1) % leaf.length], 0.03);
   }
 }
 
@@ -168,7 +216,8 @@ export function pine(B, x, y, z, s, rnd, pal) {
 }
 
 export function palm(B, x, y, z, s, rnd) {
-  const n = 6, lean = (rnd() - 0.5) * 0.5;
+  const n = B.far ? 3 : 6, lean = (rnd() - 0.5) * 0.5;
+  if (B.far) s *= 1.4;
   let px = x, py = y, pz = z;
   const a = rnd() * Math.PI * 2;
   for (let i = 0; i < n; i++) {
@@ -176,15 +225,15 @@ export function palm(B, x, y, z, s, rnd) {
     B.add(geo.cyl, 'std', mat([(px + nx) / 2, (py + ny) / 2, (pz + nz) / 2], [0, 0, 0], [0.2 * s * (1 - i * 0.07), 0.72 * s, 0.2 * s * (1 - i * 0.07)]), i % 2 ? 0x9c7346 : 0x86603a);
     px = nx; py = ny; pz = nz;
   }
-  for (let i = 0; i < 7; i++) {
-    const b = (i / 7) * Math.PI * 2;
+  for (let i = 0, nl = B.far ? 5 : 7; i < nl; i++) {
+    const b = (i / nl) * Math.PI * 2;
     B.add(geo.cone7, 'flat', mat([px + Math.cos(b) * 1.0 * s, py - 0.15 * s, pz + Math.sin(b) * 1.0 * s], [Math.PI / 2 + 0.35, -b + Math.PI / 2, 0], [0.32 * s, 2.2 * s, 0.06 * s]), 0x3fae4a, 0.15);
   }
-  for (let i = 0; i < 3; i++) B.add(geo.sphereLo, 'std', mat([px + (rnd() - 0.5) * 0.4, py - 0.3 * s, pz + (rnd() - 0.5) * 0.4], [0, 0, 0], 0.16 * s), 0x8a5a2a);
+  for (let i = 0; i < (B.far ? 0 : 3); i++) B.add(geo.sphereLo, 'std', mat([px + (rnd() - 0.5) * 0.4, py - 0.3 * s, pz + (rnd() - 0.5) * 0.4], [0, 0, 0], 0.16 * s), 0x8a5a2a);
 }
 
 export function rock(B, x, y, z, s, rnd, color) {
-  B.add(geo.dodeca, 'flat', mat([x, y + s * 0.3, z], [rnd() * 3, rnd() * 3, rnd() * 3], [s * (0.8 + rnd() * 0.5), s * (0.6 + rnd() * 0.4), s * (0.8 + rnd() * 0.5)]), color, 0.15);
+  B.add(stones[Math.floor(rnd() * 3)], 'flat', mat([x, y + s * 0.25, z], [0, rnd() * 6, 0], [s * (0.8 + rnd() * 0.5), s * (0.6 + rnd() * 0.3), s * (0.8 + rnd() * 0.5)]), color, 0.08);
 }
 
 export function mushroom(B, x, y, z, s, rnd, cap = 0xe5484d, stem = 0xf3ead2, spots = 0xffffff) {
@@ -192,7 +241,7 @@ export function mushroom(B, x, y, z, s, rnd, cap = 0xe5484d, stem = 0xf3ead2, sp
   B.add(geo.cyl, 'std', mat([x, y + h / 2, z], [0, 0, 0], [0.28 * s, h, 0.28 * s]), stem, 0.05);
   B.add(geo.dome, 'std', mat([x, y + h - 0.1 * s, z], [0, 0, 0], [1.2 * s, 0.75 * s, 1.2 * s]), cap, 0.05);
   B.add(geo.cyl24, 'std', mat([x, y + h - 0.12 * s, z], [0, 0, 0], [1.18 * s, 0.04, 1.18 * s]), stem);
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < (B.far ? 0 : 7); i++) {
     const a = rnd() * Math.PI * 2, el = 0.3 + rnd() * 0.9;
     B.add(geo.sphereLo, 'std', mat([x + Math.cos(a) * Math.cos(el) * 1.2 * s, y + h - 0.1 * s + Math.sin(el) * 0.75 * s, z + Math.sin(a) * Math.cos(el) * 1.2 * s], [0, 0, 0], 0.13 * s), spots);
   }
@@ -268,10 +317,10 @@ export function tower(B, x, y, z, s, h, pal, rnd) {
   // A slender city tower: body, window bands, brass rings, a glass dome.
   const r = s;
   B.add(geo.cyl24, 'std', mat([x, y + h / 2, z], [0, 0, 0], [r, h, r]), pal.wall || 0xf4f1ea, 0.02);
-  for (let k = 1.5; k < h - 1; k += 2.2) {
-    B.add(geo.cyl24, 'glow', mat([x, y + k, z], [0, 0, 0], [r * 1.005, 0.45, r * 1.005]), pal.window || 0x9feaff);
+  for (let k = 1.5; k < h - 1; k += 3.2) {
+    B.add(geo.band, 'glow', mat([x, y + k, z], [0, 0, 0], [r * 1.005, 0.45, r * 1.005]), pal.window || 0x9feaff);
   }
-  for (let k = 0; k < h; k += 6.6) B.add(geo.cyl24, 'metal', mat([x, y + k + 0.1, z], [0, 0, 0], [r * 1.06, 0.22, r * 1.06]), pal.trim || 0xe2b041);
+  for (let k = 0; k < h; k += 6.6) B.add(geo.band, 'metal', mat([x, y + k + 0.1, z], [0, 0, 0], [r * 1.06, 0.22, r * 1.06]), pal.trim || 0xe2b041);
   B.add(geo.dome, 'glass', mat([x, y + h, z], [0, 0, 0], [r * 0.9, r * 0.9, r * 0.9]), pal.glass || 0x6fe0d6);
   B.add(geo.cyl, 'metal', mat([x, y + h + r * 0.9 + 1, z], [0, 0, 0], [0.06, 2, 0.06]), pal.trim || 0xe2b041);
   B.add(geo.sphereLo, 'glow', mat([x, y + h + r * 0.9 + 2.1, z], [0, 0, 0], 0.2), 0xff5a5a);
@@ -325,16 +374,14 @@ export function balloon(B, x, y, z, s, rnd) {
   const cs = [0xff5d73, 0xffc145, 0x4fc3f7, 0x9b6cf0, 0x5ed39a];
   const a = cs[Math.floor(rnd() * cs.length)], b = cs[Math.floor(rnd() * cs.length)];
   for (let i = 0; i < 8; i++) {
-    B.add(geo.sphere, 'std', mat([x, y + 3 * s, z], [0, (i / 8) * Math.PI * 2, 0], [2.2 * s, 2.6 * s, 0.6 * s]), i % 2 ? a : b);
+    B.add(geo.sphereLo, 'std', mat([x, y + 3 * s, z], [0, (i / 8) * Math.PI * 2, 0], [2.2 * s, 2.6 * s, 0.6 * s]), i % 2 ? a : b);
   }
   B.add(geo.box, 'std', mat([x, y, z], [0, 0, 0], [0.9 * s, 0.7 * s, 0.9 * s]), 0x8a6a48);
   for (const [dx, dz] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) B.add(geo.cyl, 'std', mat([x + dx * s, y + 0.9 * s, z + dz * s], [0, 0, 0], [0.02, 1.4 * s, 0.02]), 0x5a4a3a);
 }
 
 export function cloud(B, x, y, z, s, rnd, color = 0xffffff) {
-  for (let i = 0; i < 6; i++) {
-    B.add(geo.sphereLo, 'std', mat([x + (rnd() - 0.5) * 6 * s, y + (rnd() - 0.3) * 1.2 * s, z + (rnd() - 0.5) * 3 * s], [0, 0, 0], [(1.6 + rnd()) * s, (1.0 + rnd() * 0.6) * s, (1.4 + rnd()) * s]), color, 0.05);
-  }
+  (B.clouds ||= []).push({ x, y, z, s, color });
 }
 
 export function arch(B, x, y, z, s, yaw, color) {

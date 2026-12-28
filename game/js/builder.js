@@ -13,7 +13,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 
 // What a jump can cover, with some room to spare.
-export function canJump(d, dy) {
+export function canJump(d, dy, g = 1) {
+  d *= g; dy *= g;
   if (dy > 2.9) return false;
   const reach = dy <= 1.1 ? 8.5 : 8.5 - (dy - 1.1) * 1.4;
   return d <= reach + Math.max(0, -dy) * 1.6;
@@ -39,6 +40,32 @@ export class Builder {
     this.dynMatSmooth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
     this.seg = 0;
     this.windmills = [];
+    this.capsules = [];
+    this._w = 6;
+    this.markP = null;
+    this.mainLength = 0;
+    this.inBranch = false;
+  }
+
+  // Keep track of the space each piece takes, so new pieces don't run into old ones.
+  addCapsule(a, b, hw) { this.capsules.push({ a: a.clone(), b: b.clone(), hw }); }
+
+  // Would a straight piece from p along yaw, length len, half width hw, rising dy, stay clear?
+  fits(p, yaw, len, hw, dy = 0, skip = 2) {
+    const F = fwd(yaw), n = Math.max(1, Math.ceil(len / 2));
+    const list = this.capsules.slice(0, Math.max(0, this.capsules.length - skip));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, qx = p.x + F.x * len * t, qz = p.z + F.z * len * t, qy = p.y + dy * t;
+      for (const c of list) {
+        const abx = c.b.x - c.a.x, abz = c.b.z - c.a.z, l2 = abx * abx + abz * abz;
+        let u = l2 > 0 ? ((qx - c.a.x) * abx + (qz - c.a.z) * abz) / l2 : 0;
+        u = Math.max(0, Math.min(1, u));
+        const cx = c.a.x + abx * u, cz = c.a.z + abz * u, cy = c.a.y + (c.b.y - c.a.y) * u;
+        if (Math.abs(qy - cy) > 11) continue;
+        if (Math.hypot(qx - cx, qz - cz) < hw + c.hw + 3) return false;
+      }
+    }
+    return true;
   }
 
   get pal() { return this.biome.pal; }
@@ -47,7 +74,16 @@ export class Builder {
   R() { return right(this.yaw); }
   at(dz, dx = 0, dy = 0) { return this.p.clone().addScaledVector(this.F(), dz).addScaledVector(this.R(), dx).addScaledVector(UP, dy); }
   reserve(p, r = 1.5) { this.reserved.push({ p: p.clone(), r }); }
-  mark(kind) { this.route.push({ kind, p: this.p.clone(), yaw: this.yaw }); }
+  mark(kind) {
+    this.route.push({ kind, p: this.p.clone(), yaw: this.yaw });
+    if (kind === 'branchStart') this.inBranch = true;
+    if (kind === 'resume') this.inBranch = false;
+    if (this.markP && kind !== 'branchStart' && kind !== 'resume') {
+      this.addCapsule(this.markP, this.p, this._w / 2);
+      if (!this.inBranch) this.mainLength += this.markP.distanceTo(this.p);
+    }
+    this.markP = this.p.clone();
+  }
 
   // A piece of solid ground, shaped like this planet's style.
   addGround(c, len, w, opts = {}) {
@@ -105,6 +141,7 @@ export class Builder {
     this.out.start = { pos: s, yaw: this.yaw };
     this.out.checkpoints.push({ pos: s.clone(), yaw: this.yaw, hidden: true });
     this.p = this.at(len);
+    this._w = w;
     this.mark('start');
     return this;
   }
@@ -112,6 +149,7 @@ export class Builder {
   ground(len, w = 7, opts = {}) {
     this.addGround(this.at(len / 2), len, w, opts);
     this.p = this.at(len);
+    this._w = w;
     this.mark('ground');
     return this;
   }
@@ -119,12 +157,13 @@ export class Builder {
   plat(size = 5, opts = {}) {
     this.addGround(this.at(size / 2), size, size, { round: true, ...opts });
     this.p = this.at(size);
+    this._w = size;
     this.mark('plat');
     return this;
   }
 
   gap(d, dy = 0, nuts = true) {
-    if (!canJump(d, dy)) this.warnings.push(`jump ${d} up ${dy} at ${this.p.x.toFixed(0)},${this.p.z.toFixed(0)} is too far`);
+    if (!canJump(d, dy, this.biome.gravity || 1)) this.warnings.push(`jump ${d} up ${dy} at ${this.p.x.toFixed(0)},${this.p.z.toFixed(0)} is too far`);
     if (nuts) {
       for (let i = 1; i <= 3; i++) {
         const t = i / 4;
@@ -133,6 +172,7 @@ export class Builder {
       }
     }
     this.p = this.at(d, 0, dy);
+    this._w = 2;
     this.mark('gap');
     return this;
   }
@@ -141,9 +181,11 @@ export class Builder {
 
   corner(deg, r = 4.5) {
     const c = this.at(r);
-    this.addGround(c, r * 2, r * 2, { round: true, kind: 'hub' });
+    const hub = this.addGround(c, r * 2, r * 2, { round: true, kind: 'hub' });
     this.turn(deg);
+    hub.yaw2 = this.yaw;
     this.p = c.clone().addScaledVector(this.F(), r);
+    this._w = 2 * r;
     this.mark('corner');
     return this;
   }
@@ -166,6 +208,7 @@ export class Builder {
     this.world.ramp(c.x, c.z, w / 2, len / 2, this.yaw, Math.min(y0, y1) - 3, y0, y1);
     this.areas.push({ cx: c.x, cz: c.z, y: y0, yaw: this.yaw, hx: w / 2, hz: len / 2, kind: 'ramp' });
     this.p = this.at(len, 0, rise);
+    this._w = w;
     this.mark('ramp');
     return this;
   }
@@ -179,6 +222,7 @@ export class Builder {
       this.world.box(c.x, c.z, w / 2, depthStep / 2, this.yaw, top - 3, top);
     }
     this.p = this.at(depthStep * n, 0, rise * n);
+    this._w = w;
     this.mark('stairs');
     return this;
   }
@@ -215,6 +259,7 @@ export class Builder {
     this.out.movers.push({ mesh, c });
     if (!canJump(0.6, 0) || !canJump(0.6, dy > 0 ? 0 : -dy)) this.warnings.push('mover');
     this.p = this.at(span, 0, dy);
+    this._w = size;
     this.mark('mover');
     return this;
   }
@@ -229,6 +274,7 @@ export class Builder {
     makeMover(this.world, c, mesh, fn);
     this.out.movers.push({ mesh, c });
     this.p = this.at(size + 0.6, 0, rise);
+    this._w = size;
     this.mark('elevator');
     return this;
   }
@@ -251,6 +297,7 @@ export class Builder {
     const col = this.world.cyl(c.x, c.z, r * 0.97, c.y - 1, c.y, { spin: speed, unsafe: true });
     this.out.spinners.push({ mesh: grp, c: col, speed });
     this.p = this.at(2 * r + 1.6);
+    this._w = 2 * r;
     this.mark('spinner');
     return this;
   }
@@ -274,6 +321,7 @@ export class Builder {
     this.reserve(this.at(-2), 2);
     this.out.rails.push(rail);
     this.p = this.at(len - 4, 0, dy);
+    this._w = 2 + Math.abs(bend) * 2;
     this.mark('rail');
     return this;
   }
@@ -289,6 +337,7 @@ export class Builder {
     this.out.rings.push({ pos, target, mesh: r });
     this.world.rings.push({ pos, target, mesh: r });
     this.p = this.at(d, 0, dy);
+    this._w = 2;
     this.mark('ring');
     return this;
   }
@@ -310,6 +359,7 @@ export class Builder {
     this.out.animated.push({ kind: 'pad', mesh: top });
     this.reserve(q, 2);
     this.p = this.at(1.2, 0, rise);
+    this._w = 2;
     this.mark('bounce');
     return this;
   }
@@ -325,14 +375,18 @@ export class Builder {
     }
     const f = fwd(a.yaw), r = right(a.yaw);
     const sx = side || (this.rnd() < 0.5 ? -1 : 1);
-    const lx = a.round ? sx * a.hx * 0.4 : sx * Math.max(0.6, a.hx - 1.3);
-    const lz = (along - 0.5) * a.hz * 1.4;
+    // Crates sit beside the walking line, never on it: the inner crate keeps 0.9 clear of the middle.
+    const outer = a.round ? a.hx * 0.62 : a.hx - 0.9;
+    const cols = outer - 1.1 >= 1.4 ? 2 : 1;
+    const lx = sx * Math.max(1.4 + (cols - 1) * 1.1, outer);
+    const lz = a.round ? 0 : (along - 0.5) * a.hz * 1.4;
     const base = V(a.cx, a.y, a.cz).addScaledVector(r, lx).addScaledVector(f, lz);
-    // two rows, stacking every fourth
+    const per = (a.round ? 2 : 3) * cols;
     list.forEach((kind, i) => {
-      const row = i % 3, col = Math.floor(i / 3);
-      const stack = col >= 2 ? 1 : 0;
-      const q = base.clone().addScaledVector(f, (row - 1) * 1.1).addScaledVector(r, -sx * (col % 2) * 1.1).add(V(0, 0.5 + stack * 1.0, 0));
+      const k = i % per, layer = Math.floor(i / per);
+      const rows = a.round ? 2 : 3;
+      const row = k % rows, col = Math.floor(k / rows);
+      const q = base.clone().addScaledVector(f, (row - (rows - 1) / 2) * 1.1).addScaledVector(r, -sx * col * 1.1).add(V(0, 0.5 + layer * 1.0, 0));
       const spec = { kind, pos: q, yaw: a.yaw + (this.rnd() - 0.5) * 0.3, area: a };
       this.out.crates.push(spec);
       spec.res = { p: q.clone(), r: 1.4 }; this.reserved.push(spec.res);
@@ -446,7 +500,9 @@ export class Builder {
     this.lowest = box.min.y;
     this.floorY = this.lowest - (b.floor.kind === 'void' || b.floor.kind === 'cloud' ? 26 : 12);
     this.world.killY = b.floor.kind === 'void' || b.floor.kind === 'cloud' ? this.lowest - 22 : this.floorY + 0.4;
+    this.B.far = true;
     b.vista(this, box, rnd);
+    this.B.far = false;
     this.B.build(this.scene);
     return this;
   }
@@ -455,7 +511,14 @@ export class Builder {
   inCorridor(a, q) {
     const dx = q.x - a.cx, dz = q.z - a.cz;
     if (Math.abs(q.y - a.y) > 3) return false;
-    if (a.round) return Math.hypot(dx, dz) < Math.max(1.6, a.hx - 1.6);
+    if (a.round) {
+      if (Math.hypot(dx, dz) < Math.max(1.6, a.hx - 1.6)) return true;
+      for (const y of [a.yaw, a.yaw2 ?? a.yaw]) {
+        const rr = right(y);
+        if (Math.abs(dx * rr.x + dz * rr.z) < 1.8) return true;
+      }
+      return false;
+    }
     const f = fwd(a.yaw), r = right(a.yaw);
     const lx = dx * r.x + dz * r.z, lz = dx * f.x + dz * f.z;
     return Math.abs(lz) < a.hz + 0.5 && Math.abs(lx) < Math.max(1.6, a.hx - 1.7);

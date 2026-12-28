@@ -112,6 +112,37 @@ export function makeTextures() {
       grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.5, 'rgba(255,255,255,0.6)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = grd; g.fillRect(0, 0, w, h);
     }),
+    puff: canvas(256, 256, (g, w, h) => {
+      // A soft cloud: many round puffs, lit from above.
+      const R = rng(5);
+      for (let i = 0; i < 26; i++) {
+        const x = w * (0.2 + R() * 0.6), y = h * (0.35 + R() * 0.35), r = w * (0.08 + R() * 0.14);
+        const grd = g.createRadialGradient(x, y - r * 0.3, 0, x, y, r);
+        grd.addColorStop(0, 'rgba(255,255,255,0.95)'); grd.addColorStop(0.6, 'rgba(244,246,252,0.7)'); grd.addColorStop(1, 'rgba(225,230,245,0)');
+        g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+    }),
+    waterNormal: (() => {
+      // Ripples as a normal map, from a tiling height field.
+      const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+      const g = c.getContext('2d'), img = g.createImageData(S, S), hgt = new Float32Array(S * S);
+      const waves = []; const R = rng(9);
+      for (let k = 0; k < 14; k++) waves.push([Math.floor(R() * 6) + 1, Math.floor(R() * 6) - 3, R() * 6.28, 0.3 + R() * 0.7]);
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        let v = 0; for (const [a, b, ph, amp] of waves) v += Math.sin(((x * a + y * b) / S) * Math.PI * 2 + ph) * amp / (a + Math.abs(b));
+        hgt[y * S + x] = v;
+      }
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const dx = hgt[y * S + ((x + 1) % S)] - hgt[y * S + ((x + S - 1) % S)];
+        const dy = hgt[((y + 1) % S) * S + x] - hgt[((y + S - 1) % S) * S + x];
+        const nx = -dx * 2.5, ny = -dy * 2.5, nz = 1, l = Math.hypot(nx, ny, nz);
+        const o = (y * S + x) * 4;
+        img.data[o] = (nx / l * 0.5 + 0.5) * 255; img.data[o + 1] = (ny / l * 0.5 + 0.5) * 255; img.data[o + 2] = (nz / l * 0.5 + 0.5) * 255; img.data[o + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      return t;
+    })(),
     portal: canvas(256, 256, (g, w, h) => {
       g.translate(w / 2, h / 2);
       for (let i = 0; i < 7; i++) {

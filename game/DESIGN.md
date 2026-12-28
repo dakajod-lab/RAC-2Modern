@@ -26,6 +26,10 @@ bilder.
   sköldpadda och lägger ut mark, luckor, ramper, trappor, rörliga plattor, hissar, snurrande
   skivor, räls, ringar och studsplattor. Sedan klär den kanterna med planetens natur och bygger
   bakgrunden runt vägen.
+- **Långa banor.** Efter det handskrivna början lägger `js/generator.js` till tre akter av delar
+  som planeten har: löpsträckor, hoppserier, räls, ringar, hissar och så vidare. Byggaren håller
+  reda på utrymmet varje del tar, och generatorn svänger när vägen framåt skulle krocka med något
+  som redan finns. Varje akt slutar med en lådgård och en kontrollpunkt.
 - **Inga omöjliga hopp.** Byggaren varnar för varje hopp som är längre än hjältens räckvidd, och
   botten i testerna spelar varje hopp och åktur med den riktiga fysiken.
 - **Allt är kod.** Figurerna består av enkla former med material. Natur och byggnader slås ihop

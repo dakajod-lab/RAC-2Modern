@@ -2,8 +2,20 @@
 // checkpoints, the goal portal and zip rings. All built from simple shapes.
 import * as THREE from 'three';
 import { lerp } from './util.js';
+import { RoundedBoxGeometry } from './addons/RoundedBoxGeometry.js';
 
-const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
+// A soft light around the edges of characters and pickups, so they stand out from the scenery.
+export function rim(m, color = 0xffffff, strength = 0.4) {
+  const c = new THREE.Color(color);
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      { float rimF = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);
+        gl_FragColor.rgb += vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * rimF * ${strength.toFixed(2)}; }`);
+  };
+  m.customProgramCacheKey = () => 'rim' + color + strength;
+  return m;
+}
+const std = (color, o = {}) => rim(new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o }), 0xfff4e8, 0.32);
 
 function part(geo, material, pos = [0, 0, 0], rot = [0, 0, 0], scale = 1, parent) {
   const m = new THREE.Mesh(geo, material);
@@ -333,13 +345,14 @@ export function makeShip() {
 }
 
 // Crates
-const crateGeo = new THREE.BoxGeometry(1, 1, 1);
+const crateGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.07);
 export function makeCrateMesh(kind, tex) {
   const map = tex[kind];
   const mat = new THREE.MeshStandardMaterial({
     map, roughness: kind === 'wood' ? 0.75 : 0.4, metalness: kind === 'metal' ? 0.55 : kind === 'gold' ? 0.7 : 0,
     emissive: kind === 'gold' ? 0x3a2400 : 0x000000,
   });
+  rim(mat, 0xfff0d8, 0.25);
   const m = new THREE.Mesh(crateGeo, mat);
   m.castShadow = true; m.receiveShadow = true;
   return m;
@@ -355,8 +368,8 @@ const nutGeo = (() => {
   return g;
 })();
 export const nutMats = {
-  silver: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.25, emissive: 0x222222 }),
-  gold: new THREE.MeshStandardMaterial({ color: 0xffc845, metalness: 0.9, roughness: 0.25, emissive: 0x332200 }),
+  silver: rim(new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.25, emissive: 0x222222 }), 0xffffff, 0.6),
+  gold: rim(new THREE.MeshStandardMaterial({ color: 0xffc845, metalness: 0.9, roughness: 0.25, emissive: 0x332200 }), 0xfff0a0, 0.6),
 };
 export function makeNut(gold) {
   const m = new THREE.Mesh(nutGeo, gold ? nutMats.gold : nutMats.silver);

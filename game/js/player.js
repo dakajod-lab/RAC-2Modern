@@ -6,7 +6,7 @@ import { fwd, right, angleDiff, clamp } from './util.js';
 export const P = {
   run: 9.0, accel: 70, airAccel: 32, friction: 14,
   jump: 12.0, djump: 10.5, grav: 32, maxFall: 30, glideFall: 3.0,
-  R: 0.42, H: 1.6, step: 0.6,
+  R: 0.42, H: 1.6, step: 0.8,
   railSpeed: 15, zipSpeed: 20, slam: 30,
 };
 
