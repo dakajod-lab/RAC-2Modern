@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Nilo &amp; Dot</title>
+<meta name="claude:search" content="Ett 3D-plattformsspel i webbläsaren med tio färgglada planeter. Man springer, hoppar, glider och svingar sig mellan flytande öar, åker räls och slår sönder lådor för att samla muttrar och hitta en gömd stjärnkugge på varje planet. Spelas med PS5-kontroll, tangentbord eller pekskärm, i stil med klassiska äventyrsplattformsspel från PS2-eran.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--navy:#10183a;--deep:#0a0f26;--orange:#ff8a2a;--teal:#1fb5a8;--pink:#f7a9c4;--cream:#fff6e6;--ink:#fff6e6;--gold:#ffd34a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none}
+#game{position:fixed;inset:0}#game canvas{display:block;width:100%;height:100%}
+h1,h2,.f{font-family:Fredoka,Nunito,sans-serif}
+.screen{position:fixed;inset:0;display:none;z-index:5}.screen.on{display:flex}
+.btn{font:600 18px Fredoka,sans-serif;border:0;border-radius:16px;padding:12px 22px;min-height:48px;background:var(--cream);color:var(--navy);cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.25);transition:transform .12s}
+.btn:hover,.btn.focus,.btn:focus-visible{transform:translateY(-2px) scale(1.03);outline:3px solid var(--gold);outline-offset:3px}
+.btn.primary{background:var(--orange);color:#fff}.btn.ghost{background:rgba(255,255,255,.12);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<style>
+#title{align-items:flex-end;justify-content:flex-start;padding:clamp(16px,5vw,56px);background:linear-gradient(90deg,rgba(10,15,38,.88) 0%,rgba(10,15,38,.55) 45%,rgba(10,15,38,0) 75%)}
+#title .card{max-width:560px}
+.logo{font:700 clamp(52px,10vw,96px)/0.95 Fredoka,sans-serif;margin:0;letter-spacing:-1px;color:var(--cream);text-shadow:0 6px 0 #d9611a,0 12px 30px rgba(0,0,0,.4)}
+.logo b{color:var(--orange);text-shadow:0 6px 0 #8a3a0a,0 12px 30px rgba(0,0,0,.4)}
+.logo i{font-style:normal;color:var(--teal);text-shadow:0 6px 0 #0d5a54,0 12px 30px rgba(0,0,0,.4)}
+.sub{font:600 clamp(20px,3vw,26px) Fredoka,sans-serif;color:var(--pink);margin:14px 0 18px}
+.ctl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;background:rgba(255,255,255,.08);border-radius:18px;padding:14px 18px;margin:18px 0;font-size:15px}
+.ctl .k{font:600 15px Fredoka,sans-serif;color:var(--gold);white-space:nowrap}
+.note{font-size:14px;opacity:.8;margin:0}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+</style>
+<section id="title" class="screen on">
+  <div class="card">
+    <h1 class="logo">Nilo <b>&amp;</b> <i>Dot</i></h1>
+    <p class="sub">Jakten på stjärnkuggarna</p>
+    <div class="row"><button id="btn-start" class="btn primary">Spela</button></div>
+    <div class="ctl">
+      <span class="k">Vänster spak</span><span>Spring</span>
+      <span class="k">✕</span><span>Hoppa, ✕ igen för dubbelhopp, håll för att glida</span>
+      <span class="k">□</span><span>Slå med hammaren, i luften: markslag</span>
+      <span class="k">R1 eller ○</span><span>Svinga dig i en ring</span>
+      <span class="k">Höger spak</span><span>Kamera, △ ställer den bakom dig</span>
+      <span class="k">Tangentbord</span><span>WASD, mellanslag, J eller klick, E, piltangenter eller mus för kameran</span>
+    </div>
+    <p class="note">Koppla in PS5-kontrollen med USB eller Bluetooth och tryck på en knapp. Klicka en gång för ljud.</p>
+  </div>
+</section>
+
+<style>
+#map{flex-direction:column;background:linear-gradient(180deg,rgba(10,15,38,.94),rgba(16,24,58,.9));padding:clamp(14px,4vw,40px);overflow-y:auto}
+#map header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+#map h2{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0}
+#map-gears{color:var(--gold);font:600 18px Fredoka,sans-serif}
+#planets{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;max-width:1240px}
+.planet{display:grid;grid-template-columns:64px 1fr;grid-template-rows:auto auto auto;gap:2px 12px;text-align:left;background:rgba(255,255,255,.08);color:var(--ink);padding:14px;border-radius:20px;box-shadow:none;align-items:center}
+.planet .orb{grid-row:1/4;width:64px;height:64px;border-radius:50%;box-shadow:inset -8px -10px 18px rgba(0,0,0,.35),0 0 24px rgba(255,255,255,.12)}
+.pname{font:600 19px Fredoka,sans-serif}.pblurb{font:500 14px/1.3 Nunito,sans-serif;opacity:.85}.pstats{font:600 13px Fredoka,sans-serif;color:var(--gold)}
+.planet.locked{opacity:.45;cursor:not-allowed}.planet.locked .orb{filter:grayscale(1)}
+#map footer{display:flex;gap:12px;margin-top:22px;flex-wrap:wrap}
+</style>
+<section id="map" class="screen">
+  <header><h2>Välj planet</h2><span id="map-gears"></span></header>
+  <div id="planets"></div>
+  <footer><button id="btn-back" class="btn ghost">Tillbaka</button><button id="btn-unlock" class="btn ghost">Lås upp alla planeter</button></footer>
+</section>
+
+<style>
+#hud{pointer-events:none;align-items:flex-start;justify-content:space-between;padding:max(12px,env(safe-area-inset-top)) 14px 0}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:8px;background:rgba(10,15,38,.62);backdrop-filter:blur(6px);border-radius:999px;padding:6px 14px 6px 8px;font:600 20px Fredoka,sans-serif}
+.pill.pop{animation:pop .25s}
+@keyframes pop{50%{transform:scale(1.12)}}
+.nut{width:26px;height:26px;background:linear-gradient(135deg,#fff,#aeb9c6);clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);position:relative}
+.nut::after{content:"";position:absolute;inset:8px;border-radius:50%;background:#4a5566}
+.crate{width:24px;height:24px;border-radius:4px;background:#c98a45;border:3px solid #7a4a1f}
+#hud-gear{width:28px;height:28px;border-radius:50%;background:conic-gradient(var(--gold) 0 12%,transparent 0 25%,var(--gold) 0 37%,transparent 0 50%,var(--gold) 0 62%,transparent 0 75%,var(--gold) 0 87%,transparent 0);opacity:.25;filter:drop-shadow(0 0 6px var(--gold))}
+#hud-gear.got{opacity:1}
+#hud-planet{font:600 16px Fredoka,sans-serif;opacity:.85;padding:6px 10px}
+#pause-btn{pointer-events:auto;width:48px;height:48px;padding:0;border-radius:50%;font:700 18px Fredoka;background:rgba(10,15,38,.62);color:var(--ink)}
+body.pad #pause-btn{display:none}
+</style>
+<section id="hud" class="screen">
+  <div class="pills">
+    <div class="pill" id="hud-nutbox"><span class="nut"></span><span id="hud-nuts">0</span></div>
+    <div class="pill"><span class="crate"></span><span id="hud-crates">0 / 0</span></div>
+    <div class="pill"><span id="hud-gear" title="Stjärnkugge"></span><span id="hud-planet"></span></div>
+  </div>
+  <button id="pause-btn" class="btn" aria-label="Paus">II</button>
+</section>
+
+<style>
+.overlay{align-items:center;justify-content:center;background:rgba(10,15,38,.62);backdrop-filter:blur(4px)}
+.panel{background:var(--navy);border-radius:28px;padding:28px clamp(20px,4vw,40px);width:min(460px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.5);border:3px solid rgba(255,255,255,.08)}
+.panel h2{font-size:clamp(30px,5vw,42px);line-height:1.05;margin:0 0 6px}
+.panel .stack{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.stats{display:grid;grid-template-columns:1fr auto;gap:8px;margin:16px 0 4px;font-size:17px}
+.stats b{font:600 20px Fredoka,sans-serif;color:var(--gold);text-align:right}
+#done-planet{color:var(--pink);font:600 18px Fredoka,sans-serif}
+</style>
+<section id="pause" class="screen overlay">
+  <div class="panel"><h2>Paus</h2>
+    <div class="stack">
+      <button id="btn-resume" class="btn primary">Fortsätt</button>
+      <button id="btn-restart" class="btn">Tillbaka till kontrollpunkten</button>
+      <button id="btn-sound" class="btn">Ljud: på</button>
+      <button id="btn-quit" class="btn ghost">Planetkartan</button>
+    </div>
+  </div>
+</section>
+<section id="done" class="screen overlay">
+  <div class="panel"><span id="done-planet"></span><h2 id="done-title">Planeten klar!</h2>
+    <div class="stats">
+      <span>Muttrar</span><b id="done-nuts"></b>
+      <span>Lådor</span><b id="done-crates"></b>
+      <span>Stjärnkugge</span><b id="done-gear"></b>
+      <span>Tid</span><b id="done-time"></b>
+    </div>
+    <div class="stack">
+      <button id="btn-next" class="btn primary">Nästa planet</button>
+      <button id="btn-again" class="btn">Spela igen</button>
+      <button id="btn-map" class="btn ghost">Planetkartan</button>
+    </div>
+  </div>
+</section>
+
+<style>
+#hint,#toast,#banner,#prompt{position:fixed;z-index:6;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
+#hint{left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,12px);background:var(--cream);color:var(--navy);font:600 18px/1.3 Fredoka,sans-serif;padding:12px 20px;border-radius:18px;max-width:min(560px,90vw);text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+#hint.on{opacity:1;transform:translate(-50%,0)}
+#toast{left:50%;top:22%;transform:translate(-50%,0) scale(.9);font:700 clamp(26px,5vw,40px) Fredoka,sans-serif;color:var(--gold);text-shadow:0 4px 0 #8a5a00,0 8px 20px rgba(0,0,0,.4)}
+#toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#banner{left:0;right:0;top:34%;text-align:center}
+#banner.on{opacity:1}
+#banner-name{display:block;font:700 clamp(44px,9vw,84px)/1 Fredoka,sans-serif;color:var(--cream);text-shadow:0 6px 0 rgba(0,0,0,.3),0 10px 40px rgba(0,0,0,.4)}
+#banner-blurb{display:block;font:600 clamp(18px,3vw,24px) Fredoka,sans-serif;color:var(--pink);margin-top:8px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#prompt{right:24px;bottom:calc(110px + env(safe-area-inset-bottom));background:rgba(10,15,38,.75);padding:8px 16px;border-radius:999px;font:600 18px Fredoka,sans-serif}
+#prompt.on{opacity:1}
+#prompt .pk{color:var(--gold)}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4}
+</style>
+<div id="hint"></div><div id="toast"></div>
+<div id="banner"><span id="banner-name"></span><span id="banner-blurb"></span></div>
+<div id="prompt"><span class="pk">R1</span> eller <span class="pk">E</span>: svinga</div>
+<div id="fade"></div>
+
+<style>
+#touch{display:none;position:fixed;inset:0;z-index:3;pointer-events:none}
+body.touching[data-mode=play] #touch{display:block}
+#stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(255,255,255,.35);background:rgba(10,15,38,.25);opacity:0;transition:opacity .15s}
+#stick.on{opacity:1}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,246,230,.8)}
+.tb{pointer-events:auto;position:fixed;border-radius:50%;border:0;font:700 15px Fredoka,sans-serif;color:var(--navy);background:rgba(255,246,230,.85);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.tb.down{transform:scale(.92);background:var(--gold)}
+#t-jump{right:calc(26px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:84px;height:84px;background:rgba(31,181,168,.92);color:#fff}
+#t-hit{right:calc(122px + env(safe-area-inset-right));bottom:calc(46px + env(safe-area-inset-bottom));width:66px;height:66px;background:rgba(255,138,42,.92);color:#fff}
+#t-zip{right:calc(40px + env(safe-area-inset-right));bottom:calc(130px + env(safe-area-inset-bottom));width:58px;height:58px}
+</style>
+<div id="touch">
+  <div id="stick"><div id="knob"></div></div>
+  <button class="tb" id="t-jump" data-btn="jump">Hoppa</button>
+  <button class="tb" id="t-hit" data-btn="hit">Slå</button>
+  <button class="tb" id="t-zip" data-btn="zip">Ring</button>
+</div>
+
+<script type="importmap">{"imports":{"three":"./js/three.module.min.js"}}</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+// Sound effects and a little tune per planet, all made with the Web Audio API.
+export class Audio {
+  constructor() {
+    this.ctx = null; this.on = true; this.music = null; this.grind = null;
+  }
+
+  start() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain(); this.master.gain.value = this.on ? 0.55 : 0;
+    this.master.connect(this.ctx.destination);
+    this.sfx = this.ctx.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
+    this.mus = this.ctx.createGain(); this.mus.gain.value = 0.22; this.mus.connect(this.master);
+    const len = this.ctx.sampleRate;
+    this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    if (this.pendingSong) this.song(this.pendingSong);
+  }
+
+  get ready() { return this.ctx && this.ctx.state === 'running'; }
+
+  toggle() {
+    this.on = !this.on;
+    if (this.master) this.master.gain.setTargetAtTime(this.on ? 0.55 : 0, this.ctx.currentTime, 0.05);
+    return this.on;
+  }
+
+  tone(freq, dur, type = 'square', vol = 0.2, slide = 0, delay = 0, dest) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(dest || this.sfx); o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  hiss(dur, freq = 1200, vol = 0.3, q = 1, slideTo = 0, delay = 0) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime + delay;
+    const s = this.ctx.createBufferSource(); s.buffer = this.noise;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+    if (slideTo) f.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.sfx); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
+  }
+
+  play(name, k = 0) {
+    switch (name) {
+      case 'jump': this.tone(300, 0.15, 'square', 0.08, 2.2); break;
+      case 'djump': this.tone(420, 0.18, 'square', 0.08, 2.4); this.hiss(0.2, 3000, 0.08, 2, 6000); break;
+      case 'land': this.hiss(0.1, 400, 0.15, 1); break;
+      case 'swing': this.hiss(0.14, 1500, 0.12, 2, 600); break;
+      case 'smash': this.hiss(0.25, 700, 0.5, 0.8, 200); this.tone(110, 0.18, 'triangle', 0.3, 0.5); break;
+      case 'clank': this.tone(900, 0.12, 'square', 0.1, 0.8); this.tone(1350, 0.1, 'triangle', 0.08); break;
+      case 'boom': this.hiss(0.7, 300, 0.8, 0.5, 60); this.tone(70, 0.5, 'sawtooth', 0.35, 0.4); break;
+      case 'tick': this.tone(1200, 0.05, 'square', 0.06); break;
+      case 'nut': this.tone(1100 + Math.min(k, 20) * 40, 0.08, 'sine', 0.12); this.tone(1650 + Math.min(k, 20) * 60, 0.06, 'sine', 0.06, 0, 0.03); break;
+      case 'gear': [0, 4, 7, 12, 16].forEach((s, i) => this.tone(523 * 2 ** (s / 12), 0.35, 'triangle', 0.15, 0, i * 0.08)); break;
+      case 'check': [0, 7, 12].forEach((s, i) => this.tone(659 * 2 ** (s / 12), 0.25, 'sine', 0.15, 0, i * 0.07)); break;
+      case 'bounce': this.tone(200, 0.3, 'sine', 0.25, 4); break;
+      case 'zip': this.hiss(0.5, 800, 0.25, 1.5, 3000); this.tone(500, 0.3, 'sine', 0.08, 2); break;
+      case 'fall': this.tone(600, 0.6, 'triangle', 0.15, 0.25); break;
+      case 'goal': [0, 4, 7, 12, 7, 12, 16, 19].forEach((s, i) => this.tone(392 * 2 ** (s / 12), 0.3, 'square', 0.09, 0, i * 0.11)); break;
+      case 'menu': this.tone(880, 0.06, 'square', 0.05); break;
+      case 'slam': this.hiss(0.4, 250, 0.6, 0.7, 80); this.tone(80, 0.3, 'triangle', 0.35, 0.5); break;
+    }
+  }
+
+  grinding(on) {
+    if (!this.ready) return;
+    if (on && !this.grind) {
+      const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 3;
+      const g = this.ctx.createGain(); g.gain.value = 0.09;
+      s.connect(f); f.connect(g); g.connect(this.sfx); s.start();
+      this.grind = { s, g };
+    } else if (!on && this.grind) {
+      this.grind.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);
+      this.grind.s.stop(this.ctx.currentTime + 0.2); this.grind = null;
+    }
+  }
+
+  // A simple loop: bass, arpeggio and soft chords in the planet's scale.
+  song(m) {
+    this.stopSong();
+    if (!this.ctx) { this.pendingSong = m; return; }
+    this.pendingSong = m;
+    const ctx = this.ctx, beat = 60 / m.bpm, step = beat / 2;
+    const prog = [0, 3, 4, 2];
+    const note = (deg, oct = 0) => { const sc = m.scale, n = sc.length; const o = Math.floor(deg / n); return m.root * 2 ** ((sc[((deg % n) + n) % n] + 12 * (o + oct)) / 12); };
+    let i = 0, next = ctx.currentTime + 0.1;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; lp.connect(this.mus);
+    const voice = (f, t, d, type, vol) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(lp); o.start(t); o.stop(t + d + 0.05);
+    };
+    const tick = () => {
+      while (next < ctx.currentTime + 0.3) {
+        const bar = Math.floor(i / 16) % prog.length, pos = i % 16, root = prog[bar];
+        if (pos % 4 === 0) voice(note(root, -2), next, beat * 1.6, 'triangle', 0.5);
+        if (pos % 8 === 6) voice(note(root + 4, -2), next, beat * 0.6, 'triangle', 0.35);
+        const arp = [0, 2, 4, 7, 4, 2, 5, 4][pos % 8];
+        voice(note(root + arp, 0), next, step * 0.9, m.wave, m.wave === 'sine' ? 0.22 : 0.09);
+        if (pos === 0) for (const d of [0, 2, 4]) voice(note(root + d, -1), next, beat * 7.5, 'sine', 0.08);
+        if (pos % 4 === 2) {
+          const s = ctx.createBufferSource(); s.buffer = this.noise;
+          const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.12, next); g.gain.exponentialRampToValueAtTime(0.0001, next + 0.05);
+          s.connect(f); f.connect(g); g.connect(this.mus); s.start(next, Math.random()); s.stop(next + 0.06);
+        }
+        next += step; i++;
+      }
+    };
+    tick();
+    this.music = setInterval(tick, 100);
+  }
+
+  stopSong() { if (this.music) clearInterval(this.music); this.music = null; }
+}

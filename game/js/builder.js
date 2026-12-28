@@ -1,0 +1,468 @@
+// Lays out a planet from a short script, like a turtle walking forward: ground, gaps, ramps,
+// moving platforms, rails, zip rings, crates. Checks every jump against what the hero can do.
+import * as THREE from 'three';
+import { fwd, right, rng, mat } from './util.js';
+import { Batch, makeMaterials } from './batch.js';
+import { World, makeMover, makeRail } from './world.js';
+import { islandGeo, island, slab, geo, roundBox } from './props.js';
+import { paint } from './batch.js';
+import { makeCrateMesh, makeCheckpoint, makeGoal, makeRing, makeRailMesh, makeStarGear, makeShip, makeNut } from './models.js';
+import { P } from './player.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const UP = V(0, 1, 0);
+
+// What a jump can cover, with some room to spare.
+export function canJump(d, dy) {
+  if (dy > 2.9) return false;
+  const reach = dy <= 1.1 ? 8.5 : 8.5 - (dy - 1.1) * 1.4;
+  return d <= reach + Math.max(0, -dy) * 1.6;
+}
+
+export class Builder {
+  constructor(scene, biome, tex, seed) {
+    this.scene = scene;
+    this.biome = biome;
+    this.tex = tex;
+    this.rnd = rng(seed);
+    this.mats = makeMaterials();
+    this.B = new Batch(this.mats, this.rnd);
+    this.world = new World();
+    this.p = V(0, 0, 0);
+    this.yaw = 0;
+    this.areas = [];
+    this.reserved = [];
+    this.warnings = [];
+    this.route = [];
+    this.out = { crates: [], checkpoints: [], rings: [], rails: [], movers: [], spinners: [], nuts: [], hints: [], goal: null, gear: null, start: null, animated: [] };
+    this.dynMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
+    this.dynMatSmooth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
+    this.seg = 0;
+    this.windmills = [];
+  }
+
+  get pal() { return this.biome.pal; }
+  get organic() { return this.biome.style === 'island'; }
+  F() { return fwd(this.yaw); }
+  R() { return right(this.yaw); }
+  at(dz, dx = 0, dy = 0) { return this.p.clone().addScaledVector(this.F(), dz).addScaledVector(this.R(), dx).addScaledVector(UP, dy); }
+  reserve(p, r = 1.5) { this.reserved.push({ p: p.clone(), r }); }
+  mark(kind) { this.route.push({ kind, p: this.p.clone(), yaw: this.yaw }); }
+
+  // A piece of solid ground, shaped like this planet's style.
+  addGround(c, len, w, opts = {}) {
+    const y = this.p.y, depth = opts.depth || (this.organic ? 3 + w * 0.4 : 1.4);
+    const area = { cx: c.x, cz: c.z, y, yaw: this.yaw, hx: w / 2, hz: len / 2, kind: opts.kind || 'ground', round: !!opts.round };
+    if (this.organic) {
+      if (opts.round) {
+        const r = w / 2;
+        island(this.B, c.x, y, c.z, r, depth, this.pal, this.seg++, this.rnd);
+        this.world.cyl(c.x, c.z, r * 0.96, y - depth, y);
+      } else {
+        const r = w / 2;
+        const n = Math.max(1, Math.ceil((len - 2 * r) / (r * 1.05)) + 1);
+        for (let i = 0; i < n; i++) {
+          const t = n === 1 ? 0.5 : i / (n - 1);
+          const along = r + (len - 2 * r) * t;
+          const q = this.p.clone().addScaledVector(this.F(), along);
+          const rr = r * (n > 1 ? 1.08 : 1);
+          island(this.B, q.x, y, q.z, rr, depth * (0.8 + this.rnd() * 0.4), this.pal, this.seg++, this.rnd);
+          this.world.cyl(q.x, q.z, rr * 0.95, y - depth, y);
+        }
+        // fill between the islands so the walk is smooth
+        this.world.box(c.x, c.z, w * 0.42, Math.max(0.1, len / 2 - r * 0.6), this.yaw, y - 1, y, { noWall: true });
+      }
+    } else if (opts.round) {
+      const r = w / 2;
+      const g = paint(new THREE.CylinderGeometry(r, r * 0.92, depth, 32), (col, px, py, pz, ny) => col.set(ny > 0.7 ? this.pal.top : this.pal.rock));
+      this.B.add(g, 'std', mat([c.x, y - depth / 2, c.z]), 0xffffff, 0.03);
+      this.B.add(new THREE.TorusGeometry(r - 0.1, 0.08, 6, 40), 'glow', mat([c.x, y + 0.01, c.z], [Math.PI / 2, 0, 0]), this.pal.light || 0x7ff4ff);
+      this.world.cyl(c.x, c.z, r, y - depth, y);
+    } else {
+      slab(this.B, c.x, y, c.z, w / 2, len / 2, this.yaw, depth, this.pal, this.rnd);
+      this.world.box(c.x, c.z, w / 2, len / 2, this.yaw, y - depth, y);
+    }
+    this.areas.push(area);
+    this.last = area;
+    return area;
+  }
+
+  start(len = 16, w = 12) {
+    this.addGround(this.at(len / 2), len, w, { kind: 'pad' });
+    const c = this.at(len * 0.36, -w * 0.22);
+    // Landing pad with the ship.
+    const padG = paint(new THREE.CylinderGeometry(3.6, 3.8, 0.25, 40), (col, x, y, z, ny) => col.set(ny > 0.7 ? 0x55606e : 0x2e3745));
+    this.B.add(padG, 'metal', mat([c.x, this.p.y + 0.12, c.z]), 0xffffff);
+    this.B.add(new THREE.TorusGeometry(3.2, 0.09, 6, 48), 'glow', mat([c.x, this.p.y + 0.26, c.z], [Math.PI / 2, 0, 0]), 0xffc845);
+    this.world.cyl(c.x, c.z, 3.7, this.p.y - 0.5, this.p.y + 0.25, { noWall: true });
+    const ship = makeShip();
+    ship.root.position.set(c.x, this.p.y + 0.25, c.z);
+    ship.root.rotation.y = this.yaw + Math.PI * 0.62;
+    this.scene.add(ship.root);
+    this.world.cyl(c.x, c.z, 1.6, this.p.y, this.p.y + 4);
+    this.reserve(c, 5);
+    const s = this.at(len - 2.5, w * 0.12, 0);
+    this.out.start = { pos: s, yaw: this.yaw };
+    this.out.checkpoints.push({ pos: s.clone(), yaw: this.yaw, hidden: true });
+    this.p = this.at(len);
+    this.mark('start');
+    return this;
+  }
+
+  ground(len, w = 7, opts = {}) {
+    this.addGround(this.at(len / 2), len, w, opts);
+    this.p = this.at(len);
+    this.mark('ground');
+    return this;
+  }
+
+  plat(size = 5, opts = {}) {
+    this.addGround(this.at(size / 2), size, size, { round: true, ...opts });
+    this.p = this.at(size);
+    this.mark('plat');
+    return this;
+  }
+
+  gap(d, dy = 0, nuts = true) {
+    if (!canJump(d, dy)) this.warnings.push(`jump ${d} up ${dy} at ${this.p.x.toFixed(0)},${this.p.z.toFixed(0)} is too far`);
+    if (nuts) {
+      for (let i = 1; i <= 3; i++) {
+        const t = i / 4;
+        const q = this.at(d * t, 0, dy * t + Math.sin(t * Math.PI) * 2.2 + 1.1);
+        this.out.nuts.push(q);
+      }
+    }
+    this.p = this.at(d, 0, dy);
+    this.mark('gap');
+    return this;
+  }
+
+  turn(deg) { this.yaw += (deg * Math.PI) / 180; return this; }
+
+  corner(deg, r = 4.5) {
+    const c = this.at(r);
+    this.addGround(c, r * 2, r * 2, { round: true, kind: 'hub' });
+    this.turn(deg);
+    this.p = c.clone().addScaledVector(this.F(), r);
+    this.mark('corner');
+    return this;
+  }
+
+  ramp(len, rise, w = 5) {
+    const c = this.at(len / 2), y0 = this.p.y, y1 = y0 + rise;
+    const depth = 1.0;
+    const g = paint(new THREE.BoxGeometry(w, depth, Math.hypot(len, rise), 1, 1, 1), (col, x, y, z, ny) => col.set(ny > 0.7 ? this.pal.rampTop || this.pal.top : this.pal.rock));
+    const ang = Math.atan2(rise, len);
+    const m = new THREE.Matrix4().compose(
+      V(c.x, (y0 + y1) / 2 - (depth / 2) / Math.cos(ang), c.z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(-ang, this.yaw, 0, 'YXZ')),
+      V(1, 1, 1));
+    this.B.add(g, this.organic ? 'flat' : 'std', m, 0xffffff, 0.04);
+    for (const s of [-1, 1]) {
+      const a = this.at(0, s * (w / 2 - 0.15), 0.5), b = this.at(len, s * (w / 2 - 0.15), rise + 0.5);
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      this.B.add(geo.box, 'metal', new THREE.Matrix4().compose(mid, new THREE.Quaternion().setFromEuler(new THREE.Euler(-ang, this.yaw, 0, 'YXZ')), V(0.12, 0.12, Math.hypot(len, rise))), this.pal.trim || 0xb08a5a);
+    }
+    this.world.ramp(c.x, c.z, w / 2, len / 2, this.yaw, Math.min(y0, y1) - 3, y0, y1);
+    this.areas.push({ cx: c.x, cz: c.z, y: y0, yaw: this.yaw, hx: w / 2, hz: len / 2, kind: 'ramp' });
+    this.p = this.at(len, 0, rise);
+    this.mark('ramp');
+    return this;
+  }
+
+  stairs(n, rise = 0.5, depthStep = 1.6, w = 5) {
+    for (let i = 0; i < n; i++) {
+      const c = this.at(depthStep * (i + 0.5));
+      const top = this.p.y + rise * (i + 1);
+      const g = paint(roundBox(w, 1.2, depthStep + 0.05, 0.08).clone(), (col, x, y, z, ny) => col.set(ny > 0.7 ? this.pal.rampTop || this.pal.top : this.pal.rock));
+      this.B.add(g, this.organic ? 'flat' : 'std', mat([c.x, top - 0.6, c.z], [0, this.yaw, 0]), 0xffffff, 0.04);
+      this.world.box(c.x, c.z, w / 2, depthStep / 2, this.yaw, top - 3, top);
+    }
+    this.p = this.at(depthStep * n, 0, rise * n);
+    this.mark('stairs');
+    return this;
+  }
+
+  platMesh(size, round) {
+    let g;
+    if (this.organic) {
+      g = islandGeo(size / 2, 2.2, this.pal, this.seg++, 16);
+      const m = new THREE.Mesh(g, this.dynMat);
+      m.castShadow = m.receiveShadow = true;
+      return m;
+    }
+    g = round ? paint(new THREE.CylinderGeometry(size / 2, size / 2 * 0.85, 0.8, 32), (col, x, y, z, ny) => col.set(ny > 0.7 ? this.pal.top : this.pal.rock))
+      : paint(roundBox(size, 0.8, size, 0.15).clone(), (col, x, y, z, ny) => col.set(ny > 0.7 ? this.pal.top : this.pal.rock));
+    g.translate(0, -0.4, 0);
+    const m = new THREE.Mesh(g, this.dynMatSmooth);
+    const lightRing = new THREE.Mesh(round ? new THREE.TorusGeometry(size / 2, 0.06, 6, 40) : new THREE.BoxGeometry(size + 0.02, 0.08, size + 0.02),
+      new THREE.MeshBasicMaterial({ color: this.pal.light || 0x7ff4ff, wireframe: false }));
+    if (round) lightRing.rotation.x = Math.PI / 2;
+    lightRing.position.y = -0.5;
+    m.add(lightRing);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+
+  // A platform that shuttles across a gap of length span.
+  mover(span, size = 4, period = 5, dy = 0) {
+    const a = this.at(size / 2 + 0.6), b = this.at(span - size / 2 - 0.6, 0, dy);
+    const mesh = this.platMesh(size, this.organic);
+    this.scene.add(mesh);
+    const c = this.organic ? this.world.cyl(a.x, a.z, size / 2 * 0.95, a.y - 1, a.y, { unsafe: true }) : this.world.box(a.x, a.z, size / 2, size / 2, this.yaw, a.y - 0.8, a.y, { unsafe: true });
+    const fn = (t) => { const u = 0.5 - 0.5 * Math.cos((t / period) * Math.PI * 2); return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u }; };
+    makeMover(this.world, c, mesh, fn);
+    this.out.movers.push({ mesh, c });
+    if (!canJump(0.6, 0) || !canJump(0.6, dy > 0 ? 0 : -dy)) this.warnings.push('mover');
+    this.p = this.at(span, 0, dy);
+    this.mark('mover');
+    return this;
+  }
+
+  // A platform going up and down by rise. The next ground starts at its far side, at the top.
+  elevator(rise, size = 4.5, period = 6) {
+    const a = this.at(size / 2 + 0.3);
+    const mesh = this.platMesh(size, true);
+    this.scene.add(mesh);
+    const c = this.organic ? this.world.cyl(a.x, a.z, size / 2 * 0.95, a.y - 1, a.y, { unsafe: true }) : this.world.cyl(a.x, a.z, size / 2, a.y - 0.8, a.y, { unsafe: true });
+    const fn = (t) => { const u = 0.5 - 0.5 * Math.cos((t / period) * Math.PI * 2); return { x: a.x, y: a.y + rise * u, z: a.z }; };
+    makeMover(this.world, c, mesh, fn);
+    this.out.movers.push({ mesh, c });
+    this.p = this.at(size + 0.6, 0, rise);
+    this.mark('elevator');
+    return this;
+  }
+
+  // A turning disc with bumpers to walk around.
+  spinner(r = 4, speed = 0.8) {
+    const c = this.at(r + 0.8);
+    const grp = new THREE.Group();
+    const base = this.platMesh(r * 2, true);
+    grp.add(base);
+    const bumpMat = new THREE.MeshStandardMaterial({ color: this.pal.trim || 0xe2b041, metalness: 0.6, roughness: 0.3 });
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, r * 0.8), bumpMat);
+      b.position.set(Math.sin(a) * r * 0.5, 0.25, Math.cos(a) * r * 0.5); b.rotation.y = a; b.castShadow = true;
+      grp.add(b);
+    }
+    grp.position.copy(c);
+    this.scene.add(grp);
+    const col = this.world.cyl(c.x, c.z, r * 0.97, c.y - 1, c.y, { spin: speed, unsafe: true });
+    this.out.spinners.push({ mesh: grp, c: col, speed });
+    this.p = this.at(2 * r + 1.6);
+    this.mark('spinner');
+    return this;
+  }
+
+  // A rail from the end of this ground over a gap. The next ground must be at least 7 long.
+  rail(len, dy = 0, bend = 0) {
+    const pts = [];
+    const n = Math.max(4, Math.round(len / 6));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      pts.push(this.at(-2.5 + (len + 2.5) * t, Math.sin(t * Math.PI) * bend, 1.0 + dy * t + Math.sin(t * Math.PI) * Math.min(2, len * 0.04)));
+    }
+    const rail = makeRail(this.world, pts);
+    this.scene.add(makeRailMesh(rail));
+    // pylons
+    for (let i = 1; i < n; i++) {
+      const q = pts[i];
+      this.B.add(geo.cyl, 'metal', mat([q.x, q.y - 4, q.z], [0, 0, 0], [0.18, 7.6, 0.18]), 0x3a4556);
+      this.B.add(geo.box, 'metal', mat([q.x, q.y - 0.25, q.z], [0, this.yaw, 0], [0.9, 0.15, 0.4]), this.pal.trim || 0xe2b041);
+    }
+    this.reserve(this.at(-2), 2);
+    this.out.rails.push(rail);
+    this.p = this.at(len - 4, 0, dy);
+    this.mark('rail');
+    return this;
+  }
+
+  // A zip ring over a wide gap: the hero swings to the far side.
+  ring(d, dy = 0, h = 5) {
+    const pos = this.at(d / 2, 0, h + Math.max(0, dy));
+    const target = this.at(d + 2.2, 0, dy + 0.05);
+    const r = makeRing();
+    r.root.position.copy(pos);
+    r.root.rotation.y = this.yaw + Math.PI / 2;
+    this.scene.add(r.root);
+    this.out.rings.push({ pos, target, mesh: r });
+    this.world.rings.push({ pos, target, mesh: r });
+    this.p = this.at(d, 0, dy);
+    this.mark('ring');
+    return this;
+  }
+
+  // A bounce pad at the end of this ground, up to a ledge rise higher.
+  bounce(rise) {
+    const q = this.at(-1.6);
+    const v = Math.sqrt(2 * P.grav * (rise + 2.2));
+    const pad = new THREE.Group();
+    const padMat = new THREE.MeshStandardMaterial({ color: this.pal.pad || 0xff4fa0, roughness: 0.35, emissive: this.pal.pad || 0xff4fa0, emissiveIntensity: 0.25 });
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.25, 24), padMat); top.position.y = 0.2; pad.add(top);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.18, 24), new THREE.MeshStandardMaterial({ color: 0x2e3745, metalness: 0.6, roughness: 0.3 }));
+    base.position.y = 0.09; pad.add(base);
+    const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.05, 6, 30), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    ringM.rotation.x = Math.PI / 2; ringM.position.y = 0.34; pad.add(ringM);
+    pad.position.copy(q); pad.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.scene.add(pad);
+    this.world.cyl(q.x, q.z, 1.0, q.y - 0.2, q.y + 0.33, { bounce: v, noWall: true });
+    this.out.animated.push({ kind: 'pad', mesh: top });
+    this.reserve(q, 2);
+    this.p = this.at(1.2, 0, rise);
+    this.mark('bounce');
+    return this;
+  }
+
+  // Crates on the last ground. spec like 'w4 m1 b1 g1': wood, metal, boom, gold.
+  crates(spec, side = 0, along = 0.5) {
+    const a = this.last; if (!a) return this;
+    const list = [];
+    for (const tok of spec.trim().split(/\s+/)) {
+      const kind = { w: 'wood', m: 'metal', b: 'boom', g: 'gold' }[tok[0]];
+      const n = parseInt(tok.slice(1) || '1', 10);
+      for (let i = 0; i < n; i++) list.push(kind);
+    }
+    const f = fwd(a.yaw), r = right(a.yaw);
+    const sx = side || (this.rnd() < 0.5 ? -1 : 1);
+    const lx = a.round ? sx * a.hx * 0.4 : sx * Math.max(0.6, a.hx - 1.3);
+    const lz = (along - 0.5) * a.hz * 1.4;
+    const base = V(a.cx, a.y, a.cz).addScaledVector(r, lx).addScaledVector(f, lz);
+    // two rows, stacking every fourth
+    list.forEach((kind, i) => {
+      const row = i % 3, col = Math.floor(i / 3);
+      const stack = col >= 2 ? 1 : 0;
+      const q = base.clone().addScaledVector(f, (row - 1) * 1.1).addScaledVector(r, -sx * (col % 2) * 1.1).add(V(0, 0.5 + stack * 1.0, 0));
+      const spec = { kind, pos: q, yaw: a.yaw + (this.rnd() - 0.5) * 0.3, area: a };
+      this.out.crates.push(spec);
+      spec.res = { p: q.clone(), r: 1.4 }; this.reserved.push(spec.res);
+    });
+    return this;
+  }
+
+  nuts(n = 5) {
+    const a = this.last; if (!a) return this;
+    const f = fwd(a.yaw);
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0 : (i / (n - 1) - 0.5) * 1.4 * a.hz;
+      this.out.nuts.push(V(a.cx, a.y + 1.0, a.cz).addScaledVector(f, t));
+    }
+    return this;
+  }
+
+  checkpoint() {
+    const a = this.last;
+    const q = V(a.cx, a.y, a.cz).addScaledVector(right(a.yaw), a.round ? 0 : -(a.hx - 1.2)).addScaledVector(fwd(a.yaw), a.round ? 0 : a.hz * 0.3);
+    const cp = makeCheckpoint();
+    cp.root.position.copy(q);
+    this.scene.add(cp.root);
+    this.world.cyl(q.x, q.z, 0.35, q.y, q.y + 2.6);
+    this.reserve(q, 1.6);
+    const spawn = V(a.cx, a.y + 0.05, a.cz).addScaledVector(fwd(a.yaw), a.round ? 0 : a.hz * 0.3);
+    this.out.checkpoints.push({ pos: spawn, yaw: a.yaw, mesh: cp, trigger: q });
+    return this;
+  }
+
+  hint(text) {
+    const a = this.last;
+    this.out.hints.push({ pos: V(a.cx, a.y, a.cz), r: Math.max(a.hx, a.hz) + 1, text });
+    return this;
+  }
+
+  gear() {
+    const a = this.last;
+    const q = V(a.cx, a.y + 1.4, a.cz);
+    const g = makeStarGear();
+    g.root.position.copy(q);
+    this.scene.add(g.root);
+    this.out.gear = { pos: q, mesh: g };
+    this.reserve(q, 2);
+    return this;
+  }
+
+  // A side path from the side of the last ground (side 1 right, -1 left). Back on the main path after.
+  branch(side, fn) {
+    const p = this.p.clone(), yaw = this.yaw, last = this.last;
+    const a = this.last;
+    // Move crates out of the way of the side path, and keep scenery off it.
+    const r = right(a.yaw), c0 = V(a.cx, a.y, a.cz);
+    for (const cr of this.out.crates) {
+      if (cr.area !== a) continue;
+      const off = cr.pos.clone().sub(c0).dot(r);
+      if (Math.sign(off) === side || a.round) {
+        cr.pos.addScaledVector(r, a.round ? -side * a.hx * 0.8 - off : -2 * off);
+        cr.res.p.copy(cr.pos);
+      }
+    }
+    for (let k = 0; k <= 4; k++) this.reserve(c0.clone().addScaledVector(r, side * (a.hx * k) / 4), 1.6);
+    this.p = V(a.cx, a.y, a.cz).addScaledVector(right(a.yaw), side * (a.round ? a.hx * 0.95 : a.hx));
+    this.yaw = a.yaw - side * Math.PI / 2;
+    this.mark('branchStart');
+    fn(this);
+    this.p = p; this.yaw = yaw; this.last = last;
+    this.mark('resume');
+    return this;
+  }
+
+  goal() {
+    const a = this.last;
+    const q = V(a.cx, a.y, a.cz);
+    const g = makeGoal(this.tex);
+    g.root.position.copy(q);
+    g.root.rotation.y = a.yaw;
+    this.scene.add(g.root);
+    this.world.cyl(q.x, q.z, 2.8, q.y - 0.3, q.y + 0.4, { noWall: true });
+    this.out.goal = { pos: q, mesh: g };
+    this.reserve(q, 4);
+    return this;
+  }
+
+  // After the script: scenery on the edges of every piece of ground, the backdrop, and the static mesh.
+  finish() {
+    const b = this.biome, rnd = this.rnd;
+    for (const a of this.areas) {
+      if (a.kind === 'ramp') continue;
+      const f = fwd(a.yaw), r = right(a.yaw);
+      const count = Math.round((a.round ? a.hx * 1.4 : a.hz * 0.8) * (b.density || 1));
+      for (let i = 0; i < count; i++) {
+        let q;
+        if (a.round) {
+          const ang = rnd() * Math.PI * 2, d = a.hx - 0.7 - rnd() * 0.8;
+          q = V(a.cx + Math.cos(ang) * d, a.y, a.cz + Math.sin(ang) * d);
+        } else {
+          const side = rnd() < 0.5 ? -1 : 1;
+          q = V(a.cx, a.y, a.cz).addScaledVector(r, side * (a.hx - 0.6 - rnd() * 0.9)).addScaledVector(f, (rnd() - 0.5) * 2 * (a.hz - 0.8));
+        }
+        if (this.reserved.some((o) => o.p.distanceTo(q) < o.r + 0.8)) continue;
+        if (this.areas.some((o) => o !== a && o.kind !== 'ramp' && this.inCorridor(o, q))) continue;
+        if (this.inCorridor(a, q)) continue;
+        b.edge(this, q, rnd, a);
+      }
+    }
+    // backdrop
+    const box = new THREE.Box3();
+    for (const a of this.areas) box.expandByPoint(V(a.cx, a.y, a.cz));
+    this.bounds = box;
+    this.lowest = box.min.y;
+    this.floorY = this.lowest - (b.floor.kind === 'void' || b.floor.kind === 'cloud' ? 26 : 12);
+    this.world.killY = b.floor.kind === 'void' || b.floor.kind === 'cloud' ? this.lowest - 22 : this.floorY + 0.4;
+    b.vista(this, box, rnd);
+    this.B.build(this.scene);
+    return this;
+  }
+
+  // True if q lies on the walking line of an area (kept free of props).
+  inCorridor(a, q) {
+    const dx = q.x - a.cx, dz = q.z - a.cz;
+    if (Math.abs(q.y - a.y) > 3) return false;
+    if (a.round) return Math.hypot(dx, dz) < Math.max(1.6, a.hx - 1.6);
+    const f = fwd(a.yaw), r = right(a.yaw);
+    const lx = dx * r.x + dz * r.z, lz = dx * f.x + dz * f.z;
+    return Math.abs(lz) < a.hz + 0.5 && Math.abs(lx) < Math.max(1.6, a.hx - 1.7);
+  }
+
+  // A solid post for a prop, so the hero bumps into trees and rocks.
+  solid(q, r, h) { this.world.cyl(q.x, q.z, r, q.y, q.y + h); }
+}
+
+export { V };

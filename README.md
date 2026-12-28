@@ -10,6 +10,11 @@ planet at a time.
 > från spelet. Så här testar du: [docs/TESTA.md](docs/TESTA.md). Här finns också **Aurelia**, en
 > helt ny stadsbana för ettan: [aurelia/](aurelia/README.md), testas enligt
 > [docs/TESTA-AURELIA.md](docs/TESTA-AURELIA.md).
+>
+> **Nilo & Dot** är ett eget plattformsspel i samma stil, med tio planeter, som körs i webbläsaren
+> och inte behöver någon skiva: [game/](game/README.md).
+
+![Nilo & Dot, Frostheim](docs/images/nilo-frostheim.jpg)
 
 ## What it is
 
