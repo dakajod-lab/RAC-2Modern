@@ -52,6 +52,23 @@ function stamp(px, cx, cy, r, value, soft = 1) {
   });
 }
 
+// Cells of random size: the distance to the nearest and second nearest point, and a number per cell.
+function cells(seed, gx, gy) {
+  const pts = []; let a = seed * 7919 + 17;
+  const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+  for (let i = 0; i < gx * gy; i++) pts.push([0.15 + rnd() * 0.7, 0.15 + rnd() * 0.7, rnd()]);
+  return (x, y) => {
+    const fx = (x / S) * gx, fy = (y / S) * gy, ix = Math.floor(fx), iy = Math.floor(fy);
+    let f1 = 9, f2 = 9, id = 0, dy1 = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const p = pts[((iy + j + gy * 2) % gy) * gx + ((ix + i + gx * 2) % gx)];
+      const dx = ix + i + p[0] - fx, dy = iy + j + p[1] - fy, d = Math.hypot(dx, dy);
+      if (d < f1) { f2 = f1; f1 = d; id = p[2]; dy1 = dy; } else if (d < f2) f2 = d;
+    }
+    return [f1, f2, id, dy1];
+  };
+}
+
 export function makeDetails() {
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -137,6 +154,41 @@ export function makeDetails() {
       const shade = ((tx * 7 + ty * 13) % 5) * 0.04;
       return 0.5 + shade + n(x * 3, y * 3) * 0.12 - (lx < 4 || ly < 4 ? -0.08 : 0);
     });
+  });
+  // Soft painted lawn: broad patches and faint dabs, no single blades.
+  T.lawn = make((px) => {
+    const n = fbm(101), m = fbm(102);
+    each(px, (x, y) => 0.36 + n(x, y, 3) * 0.24 + (m(x * 3, y * 3, 3) - 0.5) * 0.12);
+    for (let i = 0; i < 420; i++) stamp(px, rnd() * S, rnd() * S, 2 + rnd() * 4, rnd() < 0.5 ? 0.42 : 0.6, 1.4);
+  });
+  // Cliffs of big rounded boulders, light on top and dark in the cracks between them.
+  T.crag = make((px) => {
+    const c = cells(3, 6, 3), n = fbm(111), w = fbm(112), m = fbm(113);
+    each(px, (x, y) => {
+      const wx = x + (w(x, y, 4) - 0.5) * 60, wy = y + (w(y, x, 4) - 0.5) * 60;
+      const [a, b, id, dy] = c(wx, wy), e = b - a, open = Math.max(0, (m(x, y, 2) - 0.42) * 3);
+      // broad soft shading on each boulder, thin cracks that come and go, a few level seams
+      const seam = Math.abs(((wy / S) * 5 + n(x, y, 2) * 0.8) % 1 - 0.5) < 0.03 ? 0.05 : 0;
+      return 0.42 + id * 0.1 + dy * -0.24 + (n(x, y, 4) - 0.5) * 0.3 - Math.max(0, 1 - e / 0.1) * 0.2 * Math.min(1, open) - Math.max(0, 1 - e / 0.4) * 0.07 - seam;
+    });
+  });
+  // Paving in large uneven polygons with a pale groove between them.
+  T.pave = make((px) => {
+    const c = cells(5, 5, 5), n = fbm(121);
+    each(px, (x, y) => { const [a, b, id] = c(x, y), e = b - a; return 0.47 + id * 0.08 + (n(x, y, 3) - 0.5) * 0.12 + (e < 0.07 ? 0.1 : e < 0.13 ? -0.12 : 0); });
+  });
+  // Weathered blocks of cut stone.
+  T.blocks = make((px) => {
+    const n = fbm(131), m = fbm(132), H = S / 4, W = S / 2;
+    each(px, (x, y) => {
+      const r = Math.floor(y / H), lx = (x + (r % 2) * W / 2) % W, ly = y % H, id = ((Math.floor(((x + (r % 2) * W / 2) % S) / W) * 5 + r * 3) % 7) / 7;
+      return 0.45 + id * 0.07 + (n(x, y, 3) - 0.5) * 0.3 + (m(x * 4, y * 4, 3) - 0.5) * 0.08 - (lx < 3 || ly < 3 ? 0.13 : 0);
+    });
+  });
+  // A mass of small leaves.
+  T.leaf = make((px) => {
+    const c = cells(9, 18, 18), n = fbm(141);
+    each(px, (x, y) => { const [a, b, id, dy] = c(x, y); return 0.28 + id * 0.26 - dy * 0.22 + (n(x, y, 3) - 0.5) * 0.35 - (b - a < 0.1 ? 0.12 : 0); });
   });
   T.flat = make((px) => { const n = fbm(5); each(px, (x, y) => 0.45 + n(x, y) * 0.1); });
   return T;

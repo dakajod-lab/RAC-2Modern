@@ -9,6 +9,7 @@ import { paint } from './batch.js';
 import { makeCrateMesh, makeCheckpoint, makeGoal, makeRing, makeRailMesh, makeStarGear, makeShip, makeNut } from './models.js';
 import { P } from './player.js';
 import { makeTerrain } from './terrain.js';
+import { spikes, rockColumn } from './kit.js';
 import { buildCity } from './city.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -42,8 +43,11 @@ export class Builder {
     this.dynMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
     this.dynMatSmooth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
     this.seg = 0;
+    this.deco = rng(seed * 7 + 3); // for decoration that must not change where the crates end up
     this.windmills = [];
     this.capsules = [];
+    this.pillars = []; // rock pieces and metal decks, which get something to stand on in finish()
+    this.piers = [];
     this._w = 6;
     this.markP = null;
     this.mainLength = 0;
@@ -103,7 +107,8 @@ export class Builder {
       const bp = opts.bridge ? { top: 0x8a96a6, rock: 0x4a5462, under: 0x2e3540, trim: 0xffc845, light: 0xffc845, seams: 0x6a7686 } : this.pal;
       slab(this.B, c.x, y, c.z, w / 2, len / 2, this.yaw, opts.bridge ? 0.9 : depth, bp, this.rnd);
       this.world.box(c.x, c.z, w / 2, len / 2, this.yaw, y - (opts.bridge ? 0.9 : depth), y);
-      this.railings(c, w, len, y, opts.bridge ? 0xffc845 : this.pal.trim);
+      this.railings(c, w, len, y, opts.bridge ? 0xffc845 : this.pal.trim, opts.bridge ? null : this.pal.railStyle);
+      if (!opts.bridge && this.pal.lawn) this.lawnStrips(c, w, len, y);
       if (opts.bridge) {
         this._capKind = 'bridge';
         for (const s2 of [-1, 1]) for (const e of [-1, 1]) {
@@ -115,6 +120,7 @@ export class Builder {
       if (opts.round) {
         const r = w / 2;
         island(this.B, c.x, y, c.z, r, depth, this.pal, this.seg++, this.rnd);
+        this.pillars.push([c.x, c.z, r, y]);
         this.world.cyl(c.x, c.z, r * 0.96, y - depth, y);
       } else {
         const r = w / 2;
@@ -126,7 +132,9 @@ export class Builder {
           const rr = r * (n > 1 ? 1.08 : 1);
           island(this.B, q.x, y, q.z, rr, depth * (0.8 + this.rnd() * 0.4), this.pal, this.seg++, this.rnd);
           this.world.cyl(q.x, q.z, rr * 0.95, y - depth, y);
+          this.pillars.push([q.x, q.z, rr, y]);
         }
+        if (this.pal.path) this.dirtPath(c, w, len, y);
         // fill between the islands so the walk is smooth
         this.world.box(c.x, c.z, w * 0.42, Math.max(0.1, len / 2 - r * 0.6), this.yaw, y - 1, y, { noWall: true });
       }
@@ -134,11 +142,16 @@ export class Builder {
       const r = w / 2;
       const g = paint(new THREE.CylinderGeometry(r, r * 0.92, depth, 32), (col, px, py, pz, ny) => col.set(ny > 0.7 ? this.pal.top : this.pal.rock));
       this.B.add(g, 'deck', mat([c.x, y - depth / 2, c.z]), 0xffffff, 0.03);
-      this.B.add(new THREE.TorusGeometry(r - 0.1, 0.08, 6, 40), 'glow', mat([c.x, y + 0.01, c.z], [Math.PI / 2, 0, 0]), this.pal.light || 0x7ff4ff);
+      if (this.pal.light !== null) this.B.add(new THREE.TorusGeometry(r - 0.1, 0.08, 6, 40), 'glow', mat([c.x, y + 0.01, c.z], [Math.PI / 2, 0, 0]), this.pal.light || 0x7ff4ff);
+      else {
+        this.B.add(new THREE.TorusGeometry(r - 0.25, 0.3, 4, 40), 'std', mat([c.x, y - 0.18, c.z], [Math.PI / 2, 0, 0]), this.pal.kerb);
+        for (let i = 0; this.pal.chevrons && i < 8; i++) this.B.add(geo.cyl, 'std', mat([c.x + Math.sin(i * 0.785) * (r - 0.3), y + 0.1, c.z + Math.cos(i * 0.785) * (r - 0.3)], [0, i * 0.785, 0], [0.26, 0.06, 0.34]), this.pal.chevrons);
+      }
       this.world.cyl(c.x, c.z, r, y - depth, y);
     } else {
       slab(this.B, c.x, y, c.z, w / 2, len / 2, this.yaw, depth, this.pal, this.rnd);
       this.world.box(c.x, c.z, w / 2, len / 2, this.yaw, y - depth, y);
+      this.piers.push([c.x, c.z, Math.min(w * 0.3, 2), y - depth]);
     }
     this.areas.push(area);
     this.last = area;
@@ -146,8 +159,28 @@ export class Builder {
   }
 
   // Railings along both long sides of a walkway: posts, a top rail and a glowing strip. Only to look at.
-  railings(c, w, len, y, color = 0xe2b041) {
+  railings(c, w, len, y, color = 0xe2b041, style = null) {
     const F = this.F(), R = this.R(), n = Math.max(2, Math.round(len / 2));
+    if (style) {
+      // stone: a low wall of thick posts and a broad rail. steel: a chunky yellow tube on dark brackets.
+      const stone = style === 'stone', m = Math.max(2, Math.round(len / (stone ? 1.6 : 2.2)));
+      for (const sd of [-1, 1]) {
+        const mid = c.clone().addScaledVector(R, sd * (w / 2 - 0.12));
+        if (stone) this.B.add(roundBox(0.42, 0.2, 1, 0.06), 'stone', mat([mid.x, y + 0.86, mid.z], [0, this.yaw, 0], [1, 1, len]), color);
+        else this.B.add(geo.cyl, 'metal', mat([mid.x, y + 0.92, mid.z], [Math.PI / 2, this.yaw, 0], [0.15, len, 0.15]), color);
+        for (let i = 0; i <= m; i++) {
+          const q = mid.clone().addScaledVector(F, -len / 2 + 0.25 + (len - 0.5) * (i / m)), big = i % 3 === 0;
+          if (stone) {
+            this.B.add(geo.cyl, 'stone', mat([q.x, y + 0.42, q.z], [0, 0, 0], [big ? 0.22 : 0.11, 0.8, big ? 0.22 : 0.11]), color);
+            if (big) this.B.add(geo.sphereLo, 'metal', mat([q.x, y + 1.08, q.z], [0, 0, 0], 0.17), 0xb08c3c);
+          } else {
+            this.B.add(roundBox(0.34, 1.0, 0.4, 0.08), 'std', mat([q.x, y + 0.45, q.z], [0, this.yaw, 0]), 0x23283a);
+            this.B.add(geo.cyl, 'metal', mat([q.x, y + 0.92, q.z], [Math.PI / 2, this.yaw, 0], [0.23, 0.3, 0.23]), 0x2c3248);
+          }
+        }
+      }
+      return;
+    }
     for (const sd of [-1, 1]) {
       const mid = c.clone().addScaledVector(R, sd * (w / 2 - 0.08));
       this.B.add(geo.box, 'metal', mat([mid.x, y + 1.0, mid.z], [0, this.yaw, 0], [0.08, 0.08, len - 0.2]), color);
@@ -155,6 +188,46 @@ export class Builder {
       for (let i = 0; i <= n; i++) {
         const q = mid.clone().addScaledVector(F, -len / 2 + 0.1 + (len - 0.2) * (i / n));
         this.B.add(geo.box, 'metal', mat([q.x, y + 0.5, q.z], [0, this.yaw, 0], [0.07, 1.0, 0.07]), 0x3a4452);
+      }
+    }
+  }
+
+  // A worn path along the middle of the ground, with ragged edges and flat stones laid in it.
+  dirtPath(c, w, len, y) {
+    const F = this.F(), R = this.R(), n = Math.max(3, Math.round(len / 1.2)), pos = [], col = [], c1 = new THREE.Color(this.pal.path), c2 = new THREE.Color(this.pal.top).lerp(c1, 0.35);
+    const rows = [];
+    for (let i = 0; i <= n; i++) {
+      const o = c.clone().addScaledVector(F, -len / 2 + 0.3 + (len - 0.6) * i / n), m = (fbm(o.x * 0.2, o.z * 0.2, 2) - 0.4) * 1.2, hw = w * 0.19 + this.deco() * 0.4;
+      rows.push([-hw - 0.5, -hw, hw, hw + 0.5].map((x) => o.clone().addScaledVector(R, x + m)));
+    }
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
+      const cc = [k === 0 ? c2 : c1, k === 2 ? c2 : c1], a = rows[i][k], b = rows[i][k + 1], d = rows[i + 1][k], e = rows[i + 1][k + 1];
+      for (const [q, z] of [[a, cc[0]], [d, cc[0]], [b, cc[1]], [b, cc[1]], [d, cc[0]], [e, cc[1]]]) { pos.push(q.x, y + 0.035, q.z); col.push(z.r, z.g, z.b); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    if (g.attributes.normal.getY(0) < 0) { const p = g.attributes.position.array, k = g.attributes.color.array; for (let i = 0; i < p.length; i += 9) for (let j = 0; j < 3; j++) { [p[i + 3 + j], p[i + 6 + j]] = [p[i + 6 + j], p[i + 3 + j]]; [k[i + 3 + j], k[i + 6 + j]] = [k[i + 6 + j], k[i + 3 + j]]; } g.computeVertexNormals(); }
+    this.B.add(g, 'path', null, 0xffffff);
+    for (let i = 0; i < len * 0.8; i++) {
+      const q = c.clone().addScaledVector(F, (this.deco() - 0.5) * (len - 1)).addScaledVector(R, (this.deco() - 0.5) * w * 0.42), k = 0.18 + this.deco() * 0.32;
+      this.B.add(geo.dodeca, 'flat', mat([q.x, y + 0.02, q.z], [0, this.deco() * 6, 0], [k * 1.3, 0.07, k]), 0xa89c84, 0.12);
+    }
+  }
+
+  // Strips of lawn along both sides of a stone walkway, with flowers and leafy plants.
+  lawnStrips(c, w, len, y) {
+    if (w < 6) return;
+    const F = this.F(), R = this.R(), sw = w * 0.2, q = (sd, along) => c.clone().addScaledVector(R, sd * (w / 2 - 0.45 - sw / 2)).addScaledVector(F, along);
+    for (const sd of [-1, 1]) {
+      const m = q(sd, 0);
+      this.B.add(geo.box, 'path', mat([m.x, y + 0.02, m.z], [0, this.yaw, 0], [sw, 0.06, len - 1]), this.pal.lawn, 0.05);
+      this.B.add(geo.box, 'stone', mat([m.x - R.x * sd * sw / 2, y + 0.04, m.z - R.z * sd * sw / 2], [0, this.yaw, 0], [0.16, 0.12, len - 1]), this.pal.kerb);
+      for (let i = 0; i < len * 0.7; i++) {
+        const g = q(sd, (this.deco() - 0.5) * (len - 1.6));
+        const k = this.deco();
+        if (k < 0.45) spikes(this.B, g.x, y, g.z, 0.35 + this.deco() * 0.35, this.deco);
+        else this.B.add(geo.octa, 'std', mat([g.x + (this.deco() - 0.5) * sw * 0.8, y + 0.09, g.z], [0, k * 9, 0], [0.13, 0.05, 0.13]), k < 0.8 ? 0xe89a90 : 0xe8d8b0);
       }
     }
   }
@@ -393,7 +466,7 @@ export class Builder {
       pts.push(this.at(-2.5 + (len + 2.5) * t, Math.sin(t * Math.PI) * bend, 1.0 + dy * t + Math.sin(t * Math.PI) * Math.min(2, len * 0.04)));
     }
     const rail = makeRail(this.world, pts);
-    this.scene.add(makeRailMesh(rail));
+    this.scene.add(makeRailMesh(rail, this.pal.rail, this.pal.rail ? null : undefined));
     // pylons
     for (let i = 1; i < n; i++) {
       const q = pts[i];
@@ -569,6 +642,7 @@ export class Builder {
       this.terrain = makeTerrain(this, this.quality);
       this.scene.add(this.terrain.mesh);
       this.world.setTerrain(this.terrain, this.areas);
+      this.supports();
     }
     for (const a of this.areas) {
       if (a.kind === 'ramp') continue;
@@ -601,6 +675,24 @@ export class Builder {
     return this;
   }
 
+  // Rock columns under the ground pieces and steel legs under the decks, down to the land, unless
+  // another part of the route passes below.
+  supports() {
+    const T = this.terrain;
+    const under = (x, z, r, y) => this.capsules.some((c) => {
+      const dx = c.b.x - c.a.x, dz = c.b.z - c.a.z, l = dx * dx + dz * dz, u = l ? Math.max(0, Math.min(1, ((x - c.a.x) * dx + (z - c.a.z) * dz) / l)) : 0;
+      return c.a.y + (c.b.y - c.a.y) * u < y - 4 && Math.hypot(c.a.x + dx * u - x, c.a.z + dz * u - z) < r + c.hw + 2;
+    });
+    const foot = (x, z, r) => Math.max(this.floorY - 3, Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => T.height(x + a, z + b)).filter(isFinite)) - 1.5);
+    this.pillars.forEach(([x, z, r, y], i) => { const f = foot(x, z, r); if (y - f > 2.5 && !under(x, z, r, y)) rockColumn(this.B, x, z, r, y - 0.5, f, this.pal.rock, i * 1.7); });
+    for (const [x, z, r, y] of this.piers) {
+      const f = foot(x, z, r), h = y - f; if (h < 2.5 || under(x, z, r, y)) continue;
+      this.B.add(geo.cyl24, 'metal', mat([x, y - h / 2, z], [0, 0, 0], [r * 0.6, h, r * 0.6]), this.pal.rock);
+      for (const k of [0.8, 2.2, h - 1.6]) this.B.add(geo.cyl24, 'metal', mat([x, y - k, z], [0, 0, 0], [r * (k < 1 ? 1.15 : 0.75), 0.5, r * (k < 1 ? 1.15 : 0.75)]), this.pal.under || 0x2e3438);
+      for (let k = 0; k < 3; k++) this.B.add(geo.cyl6, 'metal', mat([x + Math.cos(k * 2.1) * r * 0.85, y - h / 2, z + Math.sin(k * 2.1) * r * 0.85], [0, 0, 0], [0.14, h, 0.14]), 0x8a8274);
+    }
+  }
+
   // True if q lies on the walking line of an area (kept free of props).
   inCorridor(a, q) {
     const dx = q.x - a.cx, dz = q.z - a.cz;
@@ -630,7 +722,7 @@ export function settlements(b, rnd) {
   const T = b.terrain, land = b.biome.land || {};
   if (!land.settle) return;
   const placed = [];
-  let dist = 40, last = null;
+  let dist = 50, last = null;
   b.noSolid = false;
   // ground height at (x, z) if it is flat, dry and off the route, else null
   b.groundAt = (x, z, room = 6) => {
@@ -642,7 +734,7 @@ export function settlements(b, rnd) {
   for (const r of b.route) {
     if (last) dist += r.p.distanceTo(last);
     last = r.p;
-    if (dist < 110) continue;
+    if (dist < 75) continue;
     const R = right(r.yaw);
     let done = false;
     for (const side of rnd() < 0.5 ? [1, -1] : [-1, 1]) {
@@ -650,7 +742,7 @@ export function settlements(b, rnd) {
         const x = r.p.x + R.x * side * off, z = r.p.z + R.z * side * off;
         const y = b.groundAt(x, z, 10);
         if (y === null || y > r.p.y + 6 || y < r.p.y - 14) continue;
-        if (placed.some((o) => Math.hypot(o.x - x, o.z - z) < 70)) continue;
+        if (placed.some((o) => Math.hypot(o.x - x, o.z - z) < 50)) continue;
         const q = V(x, y, z);
         land.settle(b, q, rnd, Math.atan2(-R.x * side, -R.z * side));
         placed.push(q); done = true; dist = 0;
@@ -679,16 +771,16 @@ export function landscape(b, rnd) {
       if (b.settleSpots && b.settleSpots.some((o) => Math.hypot(o.x - px, o.z - pz) < 16)) continue;
       const farAway = d > 22;
       // woods and clearings: plants grow in patches
-      const patch = 0.35 + 1.3 * Math.max(0, fbm(px / 90 + L.seed, pz / 90, 2) - 0.3);
-      if (rnd() > (farAway ? 0.16 : 0.5) * dens * patch) continue;
+      const patch = 0.55 + 1.5 * Math.max(0, fbm(px / 90 + L.seed, pz / 90, 2) - 0.3);
+      if (rnd() > (farAway ? 0.2 : 0.95) * dens * patch) continue;
       const y = T.height(px, pz);
       if (!isFinite(y) || y < b.floorY + 0.6) continue;
       const g = Math.max(Math.abs(T.height(px + 1.5, pz) - y), Math.abs(T.height(px, pz + 1.5) - y)) / 1.5;
       const q = V(px, y - 0.1, pz);
       b.B.far = farAway;
-      if (g > 0.9) { if (land.slope && g < 1.5 && rnd() < 0.5) land.slope(b, q, rnd); continue; }
+      if (g > 0.9) { if (land.slope && g < 2 && rnd() < 0.55) { q.y -= g; land.slope(b, q, rnd); } continue; }
       if (y < b.floorY + 3 && land.shore) { land.shore(b, q, rnd); continue; }
-      if (land.landmark && g < 0.15 && d > 18 && d < 140 && rnd() < 0.035 && !lm.some((o) => o.distanceTo(q) < 70)) { lm.push(q); land.landmark(b, q, rnd); continue; }
+      if (land.landmark && g < (land.towns ? 0.3 : 0.15) && d > 18 && d < 140 && rnd() < 0.09 * (land.towns ?? 1) && !lm.some((o) => o.distanceTo(q) < (land.towns ? 38 : 60))) { lm.push(q); land.landmark(b, q, rnd); continue; }
       if (land.flat) land.flat(b, q, rnd, farAway); else L.edge(b, q, rnd, { round: true, yaw: rnd() * 6 });
     }
   }

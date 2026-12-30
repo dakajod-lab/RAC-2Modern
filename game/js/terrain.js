@@ -157,7 +157,8 @@ export function makeTerrain(b, quality = 'high') {
       const lap = (at(-2, 0) + at(2, 0) + at(0, -2) + at(0, 2) + at(-1, -1) + at(1, 1) + at(-1, 1) + at(1, -1)) / 8 - at(0, 0);
       shade = clamp(1 - lap * 0.03, 0.72, 1.1);
     }
-    if (y < b.floorY + 1.5) { const t = clamp((b.floorY + 1.5 - y) / 4, 0, 1); grass.lerp(low, t); rock.lerp(low, t); }
+    const beach = b.floorY + (land.beach ?? 1.5);
+    if (y < beach) { const t = clamp((beach - y) / (land.beach ? 1.2 : 4), 0, 1); grass.lerp(low, t); rock.lerp(low, t); }
     grass.multiplyScalar(shade); rock.multiplyScalar(shade);
     col[k * 3] = grass.r; col[k * 3 + 1] = grass.g; col[k * 3 + 2] = grass.b;
     rcol[k * 3] = rock.r; rcol[k * 3 + 1] = rock.g; rcol[k * 3 + 2] = rock.b;

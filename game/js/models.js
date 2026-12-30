@@ -444,14 +444,14 @@ export function makeRing() {
 }
 
 // A rail as a tube with ties under it.
-export function makeRailMesh(rail) {
+export function makeRailMesh(rail, color = 0xd8e2ec, glowColor = 0x66e8ff) {
   const root = new THREE.Group();
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(rail.curve, Math.ceil(rail.length * 2), 0.09, 8, false),
-    new THREE.MeshStandardMaterial({ color: 0xd8e2ec, metalness: 0.9, roughness: 0.2 }));
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(rail.curve, Math.ceil(rail.length * 2), glowColor === null ? 0.13 : 0.09, 8, false),
+    new THREE.MeshStandardMaterial({ color, metalness: glowColor === null ? 0.2 : 0.9, roughness: glowColor === null ? 0.35 : 0.2 }));
   tube.castShadow = true; root.add(tube);
   const glow = new THREE.Mesh(new THREE.TubeGeometry(rail.curve, Math.ceil(rail.length * 2), 0.035, 6, false),
-    new THREE.MeshBasicMaterial({ color: 0x66e8ff }));
-  glow.position.y = -0.09; root.add(glow);
+    glowColor === null ? new THREE.MeshStandardMaterial({ color: 0x20242e, roughness: 0.5 }) : new THREE.MeshBasicMaterial({ color: glowColor }));
+  glow.position.y = glowColor === null ? -0.2 : -0.09; root.add(glow);
   const tieMat = new THREE.MeshStandardMaterial({ color: 0x3a4556, metalness: 0.6, roughness: 0.4 });
   const n = Math.floor(rail.length / 3);
   for (let i = 0; i <= n; i++) {

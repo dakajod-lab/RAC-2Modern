@@ -1,11 +1,14 @@
 // The ten planets: how each looks, its scenery, and the script that lays out its route.
 import * as THREE from 'three';
 import * as S from './props.js';
+import * as K from './kit.js';
 import { V } from './builder.js';
 
 const { tree, pine, palm, rock, mushroom, crystal, cottage, lamp, cactus, stall, iceSpike, coral, tower, block,
   pipe, tank, chimney, antenna, dome, balloon, cloud, arch, spire, mesa, windmillBase, fence, banner, kelp,
   lighthouse, boat, island, flower, domeHut, outpost, waterTower, mast, landingPad, generator } = S;
+const { ballTree, bush, acacia, leafPlant, spikes, pebbles, crag, stepHouse, pipeTower, sails, coneHut, mossTree, mossRock,
+  bandLamp, globeLamp, saucer, gourd, thornTree, resort } = K;
 
 // One part of a settlement, at an offset from its centre in its own frame (z towards the route).
 function part(b, q, yaw, lx, lz, fn, room = 7) {
@@ -51,52 +54,52 @@ function skyIslands(b, box, rnd, n, top) {
 
 export const LEVELS = [
   {
-    id: 'vindhem', land: { rim: 70,
-      top: 0x4a9230, top2: 0x66a438, top3: 0x2f6e2a, cliff: 0x9a6e4a, cliff2: 0x74523a, cliff3: 0xb8936a, low: 0xd8c59a, terrace: 5,
-      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.55) tree(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.6, rnd, b.pal); else if (k < 0.7) rock(b.B, q.x, q.y, q.z, 0.5 + rnd(), rnd, 0x9a8f86); else if (!far) for (let i = 0; i < 5; i++) flower(b.B, q.x + (rnd() - 0.5) * 2, q.y, q.z + (rnd() - 0.5) * 2, rnd, b.pal.flowers); },
-      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.8 + rnd() * 1.2, rnd, 0x9a8f86); },
-      shore(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.5 + rnd(), rnd, 0xb8ad9c); },
-      landmark(b, q, rnd) { if (rnd() < 0.5) { windmillBase(b.B, q.x, q.y, q.z, 1.4, {}); b.windmills.push(V(q.x, q.y + 6.2 * 1.4, q.z + 1.35 * 1.4)); } else { for (let i = 0; i < 3; i++) cottage(b.B, q.x + (i - 1) * 6, q.y, q.z + (i % 2) * 4, rnd() * 0.6, 1, rnd, {}); fence(b.B, q.x - 10, q.z - 5, q.x + 10, q.z - 5, q.y); } },
+    id: 'vindhem', land: { rim: 60, towns: 4,
+      top: 0x5f6e28, top2: 0x6f7e30, top3: 0x4a5c22, cliff: 0xc4b592, cliff2: 0xa89a7a, cliff3: 0xd6c8a4, low: 0x9a8a62, terrace: 6,
+      flat(b, q, rnd, far) {
+        const k = rnd();
+        if (k < 0.24) acacia(b.B, q.x, q.y, q.z, 1.2 + rnd() * 0.7, rnd);
+        else if (k < 0.44) ballTree(b.B, q.x, q.y, q.z, 1.1 + rnd() * 0.7, rnd);
+        else if (k < 0.54) crag(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.8, rnd, 0xcdbf9e, 0x5c6c26);
+        else if (!far) { if (k < 0.7) leafPlant(b.B, q.x, q.y, q.z, 0.9, rnd, 0x7cb83a, rnd() * 1.2); else { for (let i = 0; i < 4; i++) spikes(b.B, q.x + (rnd() - 0.5) * 4, q.y, q.z + (rnd() - 0.5) * 4, 0.6 + rnd() * 0.6, rnd); pebbles(b.B, q.x, q.y, q.z, rnd); } }
+      },
+      slope(b, q, rnd) { crag(b.B, q.x, q.y - 1, q.z, 1.2 + rnd() * 0.9, rnd, 0xc4b592, 0x5c6c26); },
+      shore(b, q, rnd) { crag(b.B, q.x, q.y - 0.6, q.z, 0.6 + rnd() * 0.5, rnd, 0x9a927e); },
+      landmark(b, q, rnd) {
+        if (rnd() < 0.5) { pipeTower(b.B, q.x, q.y - 1, q.z, 1.4, rnd); pipeTower(b.B, q.x + 13, q.y - 1, q.z + 6, 1.05, rnd); stepHouse(b.B, q.x - 12, q.y - 0.4, q.z + 4, rnd() * 6, 1.3, rnd, { dome: 0x7a5a94 }); }
+        else for (let i = 0; i < 4; i++) stepHouse(b.B, q.x + (i % 2) * 15 - 7, q.y - 0.5, q.z + (i >> 1) * 15 - 7, rnd() * 6, 1 + rnd() * 0.6, rnd, { dome: [0xa0603a, 0x7a5a94, 0x4a8a7c, 0x8a7a4a][i] });
+      },
       settle(b, q, rnd, yaw) {
-        const roofs = [0x2fb5a8, 0xd8743a, 0x4a8ad8], pal = { wall: 0xf2e4c8, roof: roofs[Math.floor(rnd() * 3)], trim: 0xe0a040 };
-        part(b, q, yaw, 0, 0, (x, y, z) => { domeHut(b.B, x, y, z, yaw, 1.1, rnd, pal); b.solid(V(x, y, z), 2.9, 4); });
-        part(b, q, yaw, 8, -3, (x, y, z) => { domeHut(b.B, x, y, z, yaw + 0.5, 0.8, rnd, { ...pal, roof: roofs[(roofs.indexOf(pal.roof) + 1) % 3] }); b.solid(V(x, y, z), 2.1, 3); });
-        part(b, q, yaw, -8, -5, (x, y, z) => { waterTower(b.B, x, y, z, 0.9, { trim: 0xd8743a }); b.solid(V(x, y, z), 1.5, 6); });
-        part(b, q, yaw, -4, 5, (x, y, z) => lamp(b.B, x, y, z, 1.1, 0xffe7a8, 0x4a3a2a));
-        part(b, q, yaw, 4, 5, (x, y, z) => { for (let i = 0; i < 5; i++) flower(b.B, x + (rnd() - 0.5) * 2, y, z + (rnd() - 0.5) * 2, rnd, b.pal.flowers); });
-        part(b, q, yaw, 0, -9, (x, y, z) => fence(b.B, x - 5, z, x + 5, z, y));
+        const domes = [0xa0603a, 0x7a5a94, 0x4a8a7c], d = Math.floor(rnd() * 3);
+        part(b, q, yaw, 0, -1, (x, y, z) => { stepHouse(b.B, x, y, z, yaw, 1, rnd, { dome: domes[d], tiers: 3 }); b.solid(V(x, y, z), 3.7, 7); });
+        part(b, q, yaw, 10, -4, (x, y, z) => { stepHouse(b.B, x, y, z, yaw - 0.4, 0.8, rnd, { dome: domes[(d + 1) % 3], tiers: 2 }); b.solid(V(x, y, z), 3, 5); });
+        part(b, q, yaw, -11, -6, (x, y, z) => { pipeTower(b.B, x, y, z, 0.9, rnd); b.solid(V(x, y, z), 2.2, 14); });
+        part(b, q, yaw, 5, 4, (x, y, z) => globeLamp(b.B, x, y, z, 1.1));
+        part(b, q, yaw, -5, 5, (x, y, z) => { ballTree(b.B, x, y, z, 1, rnd); b.solid(V(x, y, z), 0.6, 3); });
       },
     },
-    features: { run: 3, hop: 3, longjump: 2, climb: 2, ramp: 1, mover: 2, glide: 1, yard: 1, turn: 2 }, name: 'Vindhem', blurb: 'Gröna kullar, väderkvarnar och tusen blommor.',
-    detail: { ground: { top: 'grass', side: 'strata' } },
+    features: { run: 3, hop: 3, longjump: 2, climb: 2, ramp: 1, mover: 2, glide: 1, yard: 1, turn: 2 }, name: 'Vindhem', blurb: 'Gröna dalar, stenbyar med metallkupoler och höga pelartorn.',
+    detail: { ground: { top: 'lawn', side: 'crag', scale: 0.16, sideScale: 0.09, strength: 0.75 } },
     style: 'island', seed: 11, gravity: 1,
-    sky: { top: 0x3f8fe0, horizon: 0xbfe6ff, bottom: 0xe8f6ff, sun: 0xfff2c4, clouds: { lit: 0xffffff, shade: 0xb4c8de, cover: 0.5, alpha: 0.9, band: 0xeef8ff, bandAlpha: 0.55 } },
-    haze: { color: 0xcfe4f2, density: 0.004, falloff: 0.035, offset: -12, max: 0.45 },
-    range: { color: 0x4f7f6a, height: 150, snow: 0xf4f8ff },
-    fog: { color: 0xb9dcf6, near: 140, far: 650 },
-    sun: { color: 0xfff1d6, intensity: 2.4, dir: [0.5, 0.7, 0.3] }, hemi: { sky: 0xbfe3ff, ground: 0x4a7a3a, intensity: 0.85 },
-    floor: { kind: 'water', color: 0x3fb7d6 },
+    sky: { top: 0x1c4690, horizon: 0x8fb4d8, bottom: 0xb0c8dc, sun: 0xfff2d4, clouds: { lit: 0xffffff, shade: 0x8c9cb8, cover: 0.46, alpha: 1, band: 0xf4f8ff, bandAlpha: 0.6, scale: 0.7 } },
+    haze: { color: 0x8ea6bc, density: 0.0035, falloff: 0.035, offset: -12, max: 0.5 },
+    range: { color: 0x6a6484, height: 150 },
+    fog: { color: 0x94acc4, near: 130, far: 650 },
+    sun: { color: 0xffecc6, intensity: 2.9, dir: [0.55, 0.6, 0.3] }, hemi: { sky: 0xa4b8d8, ground: 0x565a34, intensity: 0.8 },
+    floor: { kind: 'water', color: 0x3a7484 },
     planets: [{ color: 0xf2d0a0, size: 40, az: 0.6, el: 0.35 }, { color: 0xb9c8ff, size: 18, az: 1.0, el: 0.5, ring: true }],
     music: { root: 196, scale: [0, 2, 4, 7, 9], bpm: 108, wave: 'triangle' },
-    pal: { bridge: 'rope', top: 0x5aa83a, top2: 0x7cc046, edge: 0x3f8a32, rock: 0xb08a63, rock2: 0x7d5f45, tufts: 0x5fb845, flowers: [0xff6f9a, 0xffd23c, 0xffffff, 0xb084f5], trim: 0xb08a5a, pad: 0xff4fa0, rampTop: 0xd8c59a },
+    pal: { bridge: 'rope', path: 0x86643e, top: 0x66762c, top2: 0x748434, edge: 0x4c5c22, rock: 0xc0b190, rock2: 0x8a7c62, tufts: 0x6f8a30, flowers: [0xe89a90, 0xe8d8b0, 0xd8b040], trim: 0x8a6a48, pad: 0x3a9a8a, rampTop: 0xb0a484 },
     edge(b, q, rnd) {
       const k = rnd();
-      if (k < 0.32) { tree(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.4, rnd, b.pal); b.solid(q, 0.3, 3); }
-      else if (k < 0.45) { rock(b.B, q.x, q.y, q.z, 0.4 + rnd() * 0.5, rnd, 0x9a8f86); }
-      else if (k < 0.55) lamp(b.B, q.x, q.y, q.z, 1, 0xffe7a8, 0x4a3a2a);
-      else if (k < 0.65) { fence(b.B, q.x - 1, q.z, q.x + 1, q.z + 0.4, q.y); }
-      else for (let i = 0; i < 4; i++) flower(b.B, q.x + (rnd() - 0.5) * 1.2, q.y, q.z + (rnd() - 0.5) * 1.2, rnd, b.pal.flowers);
+      if (k < 0.2) { ballTree(b.B, q.x, q.y, q.z, 0.75 + rnd() * 0.3, rnd); b.solid(q, 0.5, 2.5); }
+      else if (k < 0.3) { acacia(b.B, q.x, q.y, q.z, 0.9, rnd); b.solid(q, 0.3, 3); }
+      else if (k < 0.42) leafPlant(b.B, q.x, q.y, q.z, 0.75, rnd, 0x7cb83a, 0.6 + rnd());
+      else if (k < 0.52) globeLamp(b.B, q.x, q.y, q.z, 1);
+      else if (k < 0.85) spikes(b.B, q.x, q.y, q.z, 0.7 + rnd() * 0.6, rnd);
+      else pebbles(b.B, q.x, q.y, q.z, rnd);
     },
-    vista(b, box, rnd) {
-      skyIslands(b, box, rnd, 26, (x, y, z) => (rnd() < 0.6 ? tree(b.B, x, y, z, 1.3, rnd, b.pal) : cottage(b.B, x, y, z, rnd() * 6, 0.9, rnd, {})));
-      scatter(b, box, rnd, 12, 30, 90, (x, y, z) => {
-        const yy = y - 6 + rnd() * 6;
-        island(b.B, x, yy, z, 9, 10, b.pal, Math.floor(rnd() * 999), rnd, true);
-        windmillBase(b.B, x, yy, z, 1.4, {});
-        b.windmills.push(V(x, yy + 6.2 * 1.4, z + 1.35 * 1.4));
-      });
-      scatter(b, box, rnd, 18, 60, 160, (x, y, z) => cloud(b.B, x, y + 25 + rnd() * 30, z, 3 + rnd() * 3, rnd), 30);
-    },
+    vista() {},
     script(b) {
       b.start(16, 12)
         .ground(14, 8).hint('Spring med vänster spak och hoppa med ✕ (mellanslag).').crates('w3').nuts(4)
@@ -117,46 +120,41 @@ export const LEVELS = [
     },
   },
   {
-    id: 'sandara', land: { terrace: 4, rim: 60,
-      top: 0xe8b77a, top2: 0xf2c98f, cliff: 0xc46a3c, cliff2: 0x8f4a2c, low: 0xd9a066, relief: 1.3,
-      flat(b, q, rnd) { const k = rnd(); if (k < 0.4) cactus(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.5, rnd); else if (k < 0.75) rock(b.B, q.x, q.y, q.z, 0.5 + rnd() * 1.2, rnd, 0xb8673f); },
-      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 1 + rnd() * 1.5, rnd, 0xa85a34); },
-      landmark(b, q, rnd) { if (rnd() < 0.5) arch(b.B, q.x, q.y - 1, q.z, 2 + rnd() * 1.5, rnd() * 3, 0xc46a3c); else for (let i = 0; i < 4; i++) stall(b.B, q.x + (i % 2) * 5, q.y, q.z + Math.floor(i / 2) * 5, rnd() * 3, 1.1, rnd, [0xe8457f, 0x1fb5a8, 0xffd23c, 0x7c5cff]); },
+    id: 'sandara', land: { terrace: 5, rim: 60,
+      top: 0xc09250, top2: 0xd0a868, top3: 0xa87c42, cliff: 0xc2bca8, cliff2: 0x98927f, cliff3: 0xdad6c8, low: 0xc8ac78, relief: 1.2,
+      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.3) crag(b.B, q.x, q.y - 0.4, q.z, 0.8 + rnd() * 1.1, rnd, 0xd2c8aa, null, 0.12); else if (k < 0.45) cactus(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.5, rnd); else if (k < 0.52) thornTree(b.B, q.x, q.y, q.z, 0.8, rnd); else if (!far) { spikes(b.B, q.x, q.y, q.z, 0.8, rnd, 0xe8f0d0); pebbles(b.B, q.x + 1, q.y, q.z, rnd, 0xb8a480); } },
+      slope(b, q, rnd) { crag(b.B, q.x, q.y - 1, q.z, 1.3 + rnd(), rnd, 0xc8bc9a, null, 0.15); },
+      landmark(b, q, rnd) { if (rnd() < 0.6) { coneHut(b.B, q.x, q.y - 0.3, q.z, 1.5, rnd); coneHut(b.B, q.x + 13, q.y - 0.3, q.z + 4, 1, rnd); sails(b.B, q.x - 10, q.y - 0.3, q.z + 6, rnd() * 3, 1.5, rnd); } else for (let i = 0; i < 3; i++) crag(b.B, q.x + i * 6 - 6, q.y - 2, q.z + (i % 2) * 5, 3 + rnd() * 1.6, rnd, 0xd6ccb0, null, 0.2); },
       settle(b, q, rnd, yaw) {
-        const pal = { metal: 0xd8c0a0, trim: 0xd8743a, light: 0xffc845 };
-        part(b, q, yaw, 0, 0, (x, y, z) => { outpost(b.B, x, y, z, yaw + Math.PI / 2, 1, rnd, pal); b.solid(V(x, y, z), 3, 3.4); });
-        part(b, q, yaw, -9, -2, (x, y, z) => { waterTower(b.B, x, y, z, 1, { tank: 0xc87a4a, trim: 0x8a5a3a }); b.solid(V(x, y, z), 1.5, 6); });
-        part(b, q, yaw, 9, -4, (x, y, z) => { mast(b.B, x, y, z, 1, { trim: 0xd8743a }); b.solid(V(x, y, z), 0.8, 16); });
-        part(b, q, yaw, 6, 5, (x, y, z) => { generator(b.B, x, y, z, yaw, 1, rnd, pal); b.solid(V(x, y, z), 1.3, 2); });
-        part(b, q, yaw, -6, 6, (x, y, z) => cactus(b.B, x, y, z, 1, rnd));
+        part(b, q, yaw, 0, -1, (x, y, z) => { coneHut(b.B, x, y, z, 1.15, rnd); b.solid(V(x, y, z), 3.9, 4); });
+        part(b, q, yaw, 10, 0, (x, y, z) => { sails(b.B, x, y, z, yaw + 0.4, 1, rnd); });
+        part(b, q, yaw, -9, -3, (x, y, z) => { waterTower(b.B, x, y, z, 1, { tank: 0xb8a884, trim: 0x8a5a3a }); b.solid(V(x, y, z), 1.5, 6); });
+        part(b, q, yaw, 5, -10, (x, y, z) => { mast(b.B, x, y, z, 1, { trim: 0xc8762c }); b.solid(V(x, y, z), 0.8, 16); });
+        part(b, q, yaw, -6, 5, (x, y, z) => { generator(b.B, x, y, z, yaw, 1, rnd, { light: 0xffc845 }); b.solid(V(x, y, z), 1.3, 2); });
       },
     },
-    features: { run: 3, hop: 2, longjump: 2, rail: 3, bounce: 2, mover: 1, climb: 1, yard: 1, turn: 2 }, name: 'Sandara', blurb: 'Röda raviner, basarer och räls över avgrunden.',
-    detail: { ground: { top: 'sand', side: 'strata', sideScale: 0.07 } },
+    features: { run: 3, hop: 2, longjump: 2, rail: 3, bounce: 2, mover: 1, climb: 1, yard: 1, turn: 2 }, name: 'Sandara', blurb: 'Ljus öken med vita klippor, tältsegel och räls över avgrunden.',
+    detail: { ground: { top: 'sand', side: 'crag', scale: 0.12, sideScale: 0.085, strength: 0.6 } },
     style: 'island', seed: 23, gravity: 1,
-    sky: { top: 0x3a7bd5, horizon: 0xffd7a0, bottom: 0xffe7c4, sun: 0xffe2a8, clouds: { lit: 0xfff6e8, shade: 0xe6b48a, cover: 0.6, alpha: 0.8, band: 0xffdcb0, bandAlpha: 0.6 } },
-    haze: { color: 0xf2caa0, density: 0.004, falloff: 0.035, offset: -10, max: 0.5 },
-    range: { color: 0xb0684a, height: 120 },
-    fog: { color: 0xf4d2a8, near: 140, far: 620 },
-    sun: { color: 0xffe0b0, intensity: 2.8, dir: [-0.4, 0.7, 0.5] }, hemi: { sky: 0xffe2c0, ground: 0xb5653a, intensity: 1.0 },
-    floor: { kind: 'sand', color: 0xd9a066 },
-    planets: [{ color: 0xffb070, size: 55, az: -0.9, el: 0.3, ring: true }],
+    sky: { top: 0x4c6884, horizon: 0xb4bec4, bottom: 0xcfc8b4, sun: 0xfff0cc, clouds: { lit: 0xf2f0ea, shade: 0x7c8a98, cover: 0.38, alpha: 0.95, band: 0xe4e0d4, bandAlpha: 0.6, scale: 0.7 } },
+    haze: { color: 0xc4bca4, density: 0.0035, falloff: 0.035, offset: -10, max: 0.5 },
+    range: { color: 0x9a9280, height: 130 },
+    fog: { color: 0xbcb8a8, near: 130, far: 620 },
+    sun: { color: 0xffeac0, intensity: 3.0, dir: [-0.5, 0.6, 0.45] }, hemi: { sky: 0xb4c4d4, ground: 0x8a7448, intensity: 0.85 },
+    floor: { kind: 'sand', color: 0xc8ac78 },
+    planets: [{ color: 0xc8b090, size: 40, az: -0.9, el: 0.42, ring: true }],
     music: { root: 174.6, scale: [0, 1, 4, 5, 7, 8, 10], bpm: 100, wave: 'sawtooth' },
-    pal: { top: 0xe8b77a, top2: 0xf2c98f, edge: 0xc98a52, rock: 0xc46a3c, rock2: 0x8f4a2c, tufts: 0xb3a35a, trim: 0x8a5a3a, pad: 0xff7a2a, rampTop: 0xdcae78 },
+    pal: { path: 0x98683a, top: 0xc89c5a, top2: 0xd8b478, edge: 0xa07e48, rock: 0xbcb5a0, rock2: 0x7e7868, trim: 0x7a6a4c, pad: 0xd8822c, rampTop: 0xb8ac8c },
     edge(b, q, rnd, a) {
       const k = rnd();
-      if (k < 0.3) { cactus(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.4, rnd); b.solid(q, 0.35, 2.5); }
-      else if (k < 0.5) rock(b.B, q.x, q.y, q.z, 0.5 + rnd() * 0.6, rnd, 0xb8673f);
-      else if (k < 0.62 && !a.round) stall(b.B, q.x, q.y, q.z, a.yaw + Math.PI / 2, 0.8, rnd, [0xe8457f, 0x1fb5a8, 0xffd23c, 0x7c5cff]);
-      else if (k < 0.75) banner(b.B, q.x, q.y, q.z, a.yaw, 0.9, [0xe8457f, 0x1fb5a8, 0xffd23c][Math.floor(rnd() * 3)]);
-      else if (k < 0.85) lamp(b.B, q.x, q.y, q.z, 1, 0xffc26a, 0x5a3a22);
-      else rock(b.B, q.x, q.y, q.z, 0.3, rnd, 0xd7905a);
+      if (k < 0.18) { cactus(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.4, rnd); b.solid(q, 0.35, 2.5); }
+      else if (k < 0.32) crag(b.B, q.x, q.y - 0.2, q.z, 0.42, rnd, 0xd2c8aa, null, 0.1);
+      else if (k < 0.42 && !a.round) stall(b.B, q.x, q.y, q.z, a.yaw + Math.PI / 2, 0.8, rnd, [0xd8822c, 0x2f8a88, 0xc8a040]);
+      else if (k < 0.52) lamp(b.B, q.x, q.y, q.z, 1, 0xffd8a0, 0x4a5464);
+      else if (k < 0.75) spikes(b.B, q.x, q.y, q.z, 0.6 + rnd() * 0.4, rnd, 0xe8f0d0);
+      else pebbles(b.B, q.x, q.y, q.z, rnd, 0xb8a480);
     },
-    vista(b, box, rnd) {
-      scatter(b, box, rnd, 30, 15, 120, (x, y, z) => mesa(b.B, x, y - 40, z, 6 + rnd() * 10, 38 + rnd() * 18, b.pal), 14);
-      scatter(b, box, rnd, 10, 20, 80, (x, y, z) => arch(b.B, x, y - 10, z, 2 + rnd() * 2, rnd() * 3, 0xc46a3c));
-      scatter(b, box, rnd, 14, 30, 120, (x, y, z) => spire(b.B, x, y - 40, z, 3 + rnd() * 3, 40 + rnd() * 25, b.pal, rnd), 12);
-    },
+    vista() {},
     script(b) {
       b.start(16, 12)
         .ground(12, 8).crates('w3').nuts(4)
@@ -177,45 +175,43 @@ export const LEVELS = [
     },
   },
   {
-    id: 'mossmyr', land: { rim: 40,
-      top: 0x3f8a3a, top2: 0x5a9a3e, top3: 0x2a6a34, cliff: 0x5d4a3a, cliff2: 0x3f3328, cliff3: 0x6e6450, low: 0x2f6a4a,
-      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.35) mushroom(b.B, q.x, q.y, q.z, 0.8 + rnd() * 1.4, rnd, [0xe5484d, 0x9b6cf0, 0xff9a3c][Math.floor(rnd() * 3)]); else if (k < 0.75) tree(b.B, q.x, q.y, q.z, 1 + rnd() * 0.8, rnd, { trunk: 0x4a3a2a, leaves: [0x3f8f4a, 0x2f7a3f, 0x5aa84a] }); else if (!far) for (let i = 0; i < 4; i++) flower(b.B, q.x + (rnd() - 0.5) * 2, q.y, q.z + (rnd() - 0.5) * 2, rnd, b.pal.flowers); },
-      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.8 + rnd(), rnd, 0x6a7a5a); },
-      shore(b, q, rnd) { kelp(b.B, q.x, q.y, q.z, 0.6, rnd); },
-      landmark(b, q, rnd) { mushroom(b.B, q.x, q.y, q.z, 4 + rnd() * 2, rnd, [0xe5484d, 0x9b6cf0, 0x4fc3f7][Math.floor(rnd() * 3)]); },
+    id: 'mossmyr', land: { rim: 40, terrace: 3,
+      top: 0x4c6034, top2: 0x646e2e, top3: 0x385648, cliff: 0x5a5446, cliff2: 0x443f36, cliff3: 0x706a48, low: 0x1f4a48,
+      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.3) mossTree(b.B, q.x, q.y, q.z, 1.1 + rnd() * 0.7, rnd); else if (k < 0.45) mossRock(b.B, q.x, q.y, q.z, 1 + rnd() * 1.2, rnd); else if (k < 0.58) mushroom(b.B, q.x, q.y, q.z, 0.7 + rnd() * 0.7, rnd, [0x7a4a9a, 0x3a8a94][Math.floor(rnd() * 2)], 0x8a8a78, 0x9fe0c8); else if (!far) { leafPlant(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.4, rnd, [0x6a9a2a, 0x2c3a3c, 0x7a5ab0][Math.floor(rnd() * 3)]); spikes(b.B, q.x + 1.4, q.y, q.z, 0.8, rnd, 0x7aa8a0); } },
+      slope(b, q, rnd) { mossRock(b.B, q.x, q.y - 1, q.z, 1.3 + rnd(), rnd); },
+      shore(b, q, rnd) { if (rnd() < 0.5) for (let i = 0; i < 4; i++) b.B.add(S.geo.cyl, 'leaf', new THREE.Matrix4().makeTranslation(q.x + (rnd() - 0.5) * 7, b.floorY + 0.1, q.z + (rnd() - 0.5) * 7).multiply(new THREE.Matrix4().makeScale(0.7 + rnd(), 0.1, 0.7 + rnd())), 0x3f5a1c); else mossTree(b.B, q.x, q.y, q.z, 1, rnd); },
+      landmark(b, q, rnd) { mossTree(b.B, q.x, q.y, q.z, 3, rnd); saucer(b.B, q.x + 16, q.y - 0.3, q.z, 1.5, rnd, { wall: 0x5a5e50, roof: 0x2a3a40, band: 0x2a4a50, light: 0x5ae8f0 }); },
       settle(b, q, rnd, yaw) {
-        const pal = { wall: 0xe0d0a8, roof: 0x6a8a3a, trim: 0x8a6a3a, window: 0xd8ff8a, base: 0x5a4030 };
+        const pal = { wall: 0x6a6656, roof: 0x34503a, trim: 0x4a4438, window: 0x6af0f0, base: 0x3a342c };
         part(b, q, yaw, 0, 0, (x, y, z) => { stiltHut(b, x, y, z, yaw, 1, rnd, pal); b.solid(V(x, y, z), 3, 6); });
-        part(b, q, yaw, 9, -4, (x, y, z) => { stiltHut(b, x, y, z, yaw + 0.7, 0.8, rnd, { ...pal, roof: 0xa05a3a }); b.solid(V(x, y, z), 2.4, 5); });
-        part(b, q, yaw, -7, 3, (x, y, z) => mushroom(b.B, x, y, z, 1.6, rnd, 0x8f5fd0, 0xe8f0c8, 0xd8ff8a));
-        part(b, q, yaw, -3, 7, (x, y, z) => lamp(b.B, x, y, z, 1.1, 0xd8ff8a, 0x3a2a1a));
+        part(b, q, yaw, 10, -4, (x, y, z) => { saucer(b.B, x, y, z, 0.8, rnd, { wall: 0x5a5e50, roof: 0x2a3a40, band: 0x2a4a50, light: 0x5ae8f0 }); b.solid(V(x, y, z), 3.4, 4); });
+        part(b, q, yaw, -8, 2, (x, y, z) => { mossTree(b.B, x, y, z, 1.2, rnd); b.solid(V(x, y, z), 0.7, 5); });
+        part(b, q, yaw, -3, 7, (x, y, z) => bandLamp(b.B, x, y, z, 1, 0x2a3234, 0x4a6a6a, 0x9ff6f0));
       },
     },
-    features: { run: 2, hop: 3, mover: 3, spinner: 2, bounce: 2, ring: 2, climb: 1, yard: 1, turn: 2 }, name: 'Mossmyr', blurb: 'Jättesvampar, eldflugor och ett grönt träsk.',
-    detail: { ground: { top: 'moss', side: 'rock', sideScale: 0.12 } },
-    weather: { rain: { color: 0xcfe8e0, opacity: 0.4, wind: [2, 0.6], lightning: true } },
+    features: { run: 2, hop: 3, mover: 3, spinner: 2, bounce: 2, ring: 2, climb: 1, yard: 1, turn: 2 }, name: 'Mossmyr', blurb: 'Ett mörkt, regnigt träsk där mossan hänger från träden.',
+    detail: { ground: { top: 'moss', side: 'crag', scale: 0.2, sideScale: 0.1, strength: 0.7 } },
+    weather: { rain: { color: 0xa8c8c8, opacity: 0.2, wind: [2, 0.6], lightning: true } },
     style: 'island', seed: 37, gravity: 1,
-    sky: { top: 0x1f4f5a, horizon: 0x9fe0b0, bottom: 0xc8f0c8, sun: 0xe8ffc0, clouds: { lit: 0xd8f2d8, shade: 0x5e7e72, cover: 0.32, alpha: 0.95, band: 0xb8e8c0, bandAlpha: 0.4 } },
-    haze: { color: 0xa6d8b2, density: 0.012, falloff: 0.06, offset: -6, max: 0.8 },
-    range: { color: 0x2f5a44, height: 90 },
-    fog: { color: 0x9cd6a8, near: 70, far: 330 },
-    sun: { color: 0xeaffc8, intensity: 2.0, dir: [0.3, 0.6, -0.6] }, hemi: { sky: 0xa8e6c0, ground: 0x2f6a3a, intensity: 1.2 },
-    floor: { kind: 'water', color: 0x2f9a7a },
-    planets: [{ color: 0xd8ffd0, size: 30, az: 2.2, el: 0.45 }],
+    sky: { top: 0x1a2024, horizon: 0x8a5438, bottom: 0x5a4a34, sun: 0xffa060, clouds: { lit: 0x9a5838, shade: 0x221f22, cover: 0.3, alpha: 0.95, band: 0xc87038, bandAlpha: 0.5, scale: 0.7 } },
+    haze: { color: 0x2c5a58, density: 0.008, falloff: 0.06, offset: -6, max: 0.75, start: 30 },
+    range: { color: 0x24302c, height: 90 },
+    fog: { color: 0x4a4a3c, near: 70, far: 380 },
+    sun: { color: 0xb4ecf0, intensity: 2.6, dir: [0.3, 0.75, -0.5] }, hemi: { sky: 0x74b8c4, ground: 0x5a5c34, intensity: 1.7 },
+    floor: { kind: 'water', color: 0x3a5a2a },
+    planets: [],
     music: { root: 164.8, scale: [0, 3, 5, 7, 10], bpm: 92, wave: 'sine' },
-    pal: { bridge: 'rope', top: 0x4f9e43, top2: 0x77b84a, edge: 0x3a7d3a, rock: 0x5d4a3a, rock2: 0x3f3328, tufts: 0x5aa84a, flowers: [0xffe066, 0x9b6cf0, 0xff86b0], trim: 0x6a4a30, pad: 0x8bff6a, rampTop: 0x6a8a4a },
+    pal: { bridge: 'rope', wood: 0x6a5a48, wood2: 0x4a4038, rope: 0x9a9070, path: 0x6a8088, top: 0x466458, top2: 0x5a7450, edge: 0x5a6a28, rock: 0x3a342c, rock2: 0x24211c, tufts: 0x4a8a5a, trim: 0x5a4a3a, pad: 0x4ae0c0, rampTop: 0x4f6468 },
     edge(b, q, rnd) {
       const k = rnd();
-      if (k < 0.35) { mushroom(b.B, q.x, q.y, q.z, 0.7 + rnd() * 0.6, rnd, [0xe5484d, 0x9b6cf0, 0xff9a3c][Math.floor(rnd() * 3)]); b.solid(q, 0.3, 2.5); }
-      else if (k < 0.55) { tree(b.B, q.x, q.y, q.z, 0.9, rnd, { trunk: 0x4a3a2a, leaves: [0x3f8f4a, 0x2f7a3f, 0x5aa84a] }); b.solid(q, 0.3, 3); }
-      else if (k < 0.7) rock(b.B, q.x, q.y, q.z, 0.5, rnd, 0x6a7a5a);
-      else if (k < 0.8) lamp(b.B, q.x, q.y, q.z, 0.9, 0xc8ff8a, 0x3a2a1a);
-      else for (let i = 0; i < 4; i++) flower(b.B, q.x + (rnd() - 0.5), q.y, q.z + (rnd() - 0.5), rnd, b.pal.flowers);
+      if (k < 0.16) { mossTree(b.B, q.x, q.y, q.z, 0.75, rnd); b.solid(q, 0.4, 3); }
+      else if (k < 0.32) { mushroom(b.B, q.x, q.y, q.z, 0.5 + rnd() * 0.4, rnd, [0x7a4a9a, 0x3a8a94][Math.floor(rnd() * 2)], 0x8a8a78, 0x9fe0c8); b.solid(q, 0.3, 2); }
+      else if (k < 0.55) leafPlant(b.B, q.x, q.y, q.z, 0.7, rnd, [0x8ab82a, 0x34484a, 0x7a5ab0][Math.floor(rnd() * 3)]);
+      else if (k < 0.65) bandLamp(b.B, q.x, q.y, q.z, 0.85, 0x2a3234, 0x4a6a6a, 0x9ff6f0);
+      else if (k < 0.85) spikes(b.B, q.x, q.y, q.z, 0.8, rnd, 0x7aa8a0);
+      else pebbles(b.B, q.x, q.y, q.z, rnd, 0x3a4a34);
     },
-    vista(b, box, rnd) {
-      scatter(b, box, rnd, 16, 10, 90, (x, y, z) => mushroom(b.B, x, y - 14, z, 4 + rnd() * 5, rnd, [0xe5484d, 0x9b6cf0, 0xff9a3c, 0x4fc3f7][Math.floor(rnd() * 4)]), 10);
-      scatter(b, box, rnd, 30, 15, 100, (x, y, z) => tree(b.B, x, y - 14, z, 4 + rnd() * 3, rnd, { trunk: 0x3a2a1a, leaves: [0x2f7a3f, 0x3f8f4a, 0x1f6a3a] }), 10);
-    },
+    vista() {},
     script(b) {
       b.start(16, 12)
         .ground(12, 8).crates('w3').nuts(4)
@@ -233,44 +229,40 @@ export const LEVELS = [
     },
   },
   {
-    id: 'frostheim', land: { terrace: 3, rim: 70,
-      top: 0xf2f8ff, top2: 0xdceefc, cliff: 0x6a7f9a, cliff2: 0x44556e, low: 0xbfe8f8,
-      flat(b, q, rnd) { const k = rnd(); if (k < 0.6) pine(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.7, rnd, { snow: true, pine: 0x2f6f5a }); else if (k < 0.8) iceSpike(b.B, q.x, q.y, q.z, 0.8 + rnd(), rnd); else rock(b.B, q.x, q.y, q.z, 0.6, rnd, 0x8a9ab0); },
-      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.8 + rnd(), rnd, 0x7a8aa0); },
-      landmark(b, q, rnd) { spire(b.B, q.x, q.y - 2, q.z, 4 + rnd() * 3, 25 + rnd() * 20, { rock: 0xdfeefa, rock2: 0xb8d4ea, top: 0xffffff }, rnd); },
+    id: 'frostheim', land: { terrace: 5, rim: 70,
+      top: 0xa8bcd4, top2: 0xc0d0e2, top3: 0x8a9fbe, cliff: 0x4a5264, cliff2: 0x363d4e, cliff3: 0x5e6678, low: 0x8ab4c8,
+      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.42) pine(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.8, rnd, { snow: true, pine: 0x2f5a58 }); else if (k < 0.6) crag(b.B, q.x, q.y - 0.4, q.z, 0.8 + rnd() * 0.8, rnd, 0x586074, 0xc4d4e6); else if (k < 0.68) iceSpike(b.B, q.x, q.y, q.z, 0.8 + rnd(), rnd); else if (!far) leafPlant(b.B, q.x, q.y, q.z, 0.9, rnd, 0x4aa09a); },
+      slope(b, q, rnd) { crag(b.B, q.x, q.y - 1, q.z, 1.3 + rnd(), rnd, 0x4e566a, 0xc4d4e6); },
+      landmark(b, q, rnd) { saucer(b.B, q.x, q.y - 0.4, q.z, 2, rnd, { snow: 0xd4e0ee }); mast(b.B, q.x + 14, q.y, q.z, 1.3, { trim: 0xc8762c }); },
       settle(b, q, rnd, yaw) {
-        const pal = { wall: 0xf4f8fc, roof: 0x3a7ad8, trim: 0xd8743a, window: 0xffd890 };
-        part(b, q, yaw, 0, 0, (x, y, z) => { domeHut(b.B, x, y, z, yaw, 1.1, rnd, pal); b.solid(V(x, y, z), 2.9, 4); });
-        part(b, q, yaw, 8, -4, (x, y, z) => { domeHut(b.B, x, y, z, yaw + 0.6, 0.85, rnd, { ...pal, roof: 0xd84a4a }); b.solid(V(x, y, z), 2.3, 3.5); });
-        part(b, q, yaw, -9, -3, (x, y, z) => { mast(b.B, x, y, z, 1, { trim: 0xd84a4a }); b.solid(V(x, y, z), 0.8, 16); });
-        part(b, q, yaw, -5, 6, (x, y, z) => { generator(b.B, x, y, z, yaw, 1, rnd, { light: 0xffb02e }); b.solid(V(x, y, z), 1.3, 2); });
+        part(b, q, yaw, 0, -2, (x, y, z) => { saucer(b.B, x, y, z, 1.15, rnd, { snow: 0xd4e0ee }); b.solid(V(x, y, z), 4.4, 5); });
+        part(b, q, yaw, 11, -4, (x, y, z) => { mast(b.B, x, y, z, 1, { trim: 0xc8762c }); b.solid(V(x, y, z), 0.8, 16); });
+        part(b, q, yaw, -9, 1, (x, y, z) => { generator(b.B, x, y, z, yaw, 1, rnd, { light: 0xffb02e }); b.solid(V(x, y, z), 1.3, 2); });
+        for (const lx of [-6, 6]) part(b, q, yaw, lx, 6, (x, y, z) => { bandLamp(b.B, x, y, z, 1.2); b.solid(V(x, y, z), 0.3, 4); });
       },
     },
     features: { run: 2, hop: 2, spinner: 3, ring: 3, rail: 2, elevator: 1, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Frostheim', blurb: 'Snö, isspiror och norrsken över fruset hav.',
-    detail: { ground: { top: 'snow', side: 'rock', sideScale: 0.12, strength: 0.4 } },
+    detail: { ground: { top: 'snow', side: 'crag', scale: 0.14, sideScale: 0.09, strength: 0.55 } },
     style: 'island', seed: 41, gravity: 1, stars: true,
-    sky: { top: 0x0b1840, horizon: 0x3a7ab0, bottom: 0x8ac4e8, sun: 0xd0f0ff, clouds: { lit: 0x9cbce6, shade: 0x2e4a82, cover: 0.58, alpha: 0.5, band: 0x6a9ad0, bandAlpha: 0.4 } },
-    haze: { color: 0x86b2de, density: 0.006, falloff: 0.04, offset: -10, max: 0.6 },
-    range: { color: 0x5a78a8, height: 170, snow: 0xf4fbff },
-    fog: { color: 0x5a8ab8, near: 120, far: 560 },
-    sun: { color: 0xcfe8ff, intensity: 2.0, dir: [-0.5, 0.6, -0.4] }, hemi: { sky: 0x9ac8ff, ground: 0xe8f4ff, intensity: 1.15 },
-    floor: { kind: 'ice', color: 0x9fdcf5 }, aurora: true,
+    sky: { top: 0x141c3c, horizon: 0x5a7094, bottom: 0x8a9cb4, sun: 0xc8dcf4, clouds: { lit: 0x8c98b4, shade: 0x2c3450, cover: 0.42, alpha: 0.85, band: 0x8a90ac, bandAlpha: 0.5, scale: 0.8 } },
+    haze: { color: 0x6a80a0, density: 0.005, falloff: 0.04, offset: -10, max: 0.6 },
+    range: { color: 0x4a5674, height: 170, snow: 0xc8d4e6 },
+    fog: { color: 0x627898, near: 110, far: 540 },
+    sun: { color: 0xd8e4ff, intensity: 2.0, dir: [-0.5, 0.6, -0.4] }, hemi: { sky: 0x8aa4d0, ground: 0x6a7890, intensity: 1.0 },
+    floor: { kind: 'ice', color: 0x6a9cb8 }, aurora: true,
     planets: [{ color: 0xe8f0ff, size: 34, az: 0.3, el: 0.5 }, { color: 0xffb0d8, size: 14, az: 0.9, el: 0.62 }],
     music: { root: 220, scale: [0, 2, 3, 7, 8], bpm: 84, wave: 'sine' },
-    pal: { top: 0xf2f8ff, top2: 0xdceefc, edge: 0xc8e2f4, rock: 0x6a7f9a, rock2: 0x44556e, trim: 0x9ac8e8, pad: 0x4fc3f7, rampTop: 0xe8f2fb, light: 0x9ff0ff },
+    pal: { path: 0x6e6858, top: 0xb4c6dc, top2: 0xc8d6e6, edge: 0x98acc8, rock: 0x565e72, rock2: 0x363d4e, trim: 0x4a5264, pad: 0x3f7ac8, rampTop: 0x8a90a0, light: 0x9ff0ff },
     edge(b, q, rnd) {
       const k = rnd();
-      if (k < 0.4) { pine(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.4, rnd, { snow: true, pine: 0x2f6f5a }); b.solid(q, 0.3, 3); }
-      else if (k < 0.6) iceSpike(b.B, q.x, q.y, q.z, 0.7, rnd);
-      else if (k < 0.75) rock(b.B, q.x, q.y, q.z, 0.5, rnd, 0x8a9ab0);
-      else if (k < 0.87) lamp(b.B, q.x, q.y, q.z, 1, 0xa8f0ff, 0x2e3745);
-      else crystal(b.B, q.x, q.y, q.z, 0.4, rnd, 0xbfefff, 0x8ff6ff);
+      if (k < 0.25) { pine(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.4, rnd, { snow: true, pine: 0x2f5a58 }); b.solid(q, 0.3, 3); }
+      else if (k < 0.45) { bandLamp(b.B, q.x, q.y, q.z, 1); b.solid(q, 0.25, 4); }
+      else if (k < 0.6) leafPlant(b.B, q.x, q.y, q.z, 0.7, rnd, 0x4aa09a);
+      else if (k < 0.72) iceSpike(b.B, q.x, q.y, q.z, 0.6, rnd);
+      else if (k < 0.86) spikes(b.B, q.x, q.y, q.z, 0.7, rnd, 0xb8d0c8);
+      else pebbles(b.B, q.x, q.y, q.z, rnd, 0x5a6070);
     },
-    vista(b, box, rnd) {
-      scatter(b, box, rnd, 28, 15, 110, (x, y, z) => spire(b.B, x, y - 30, z, 5 + rnd() * 5, 30 + rnd() * 30, { rock: 0xdfeefa, rock2: 0xb8d4ea, top: 0xffffff }, rnd), 12);
-      skyIslands(b, box, rnd, 16, (x, y, z) => pine(b.B, x, y, z, 1.4, rnd, { snow: true }));
-      scatter(b, box, rnd, 16, 20, 100, (x, y, z) => iceSpike(b.B, x, y - 12, z, 4 + rnd() * 3, rnd), 10);
-    },
+    vista() {},
     script(b) {
       b.start(16, 12)
         .ground(12, 8).crates('w3').nuts(4)
@@ -289,29 +281,27 @@ export const LEVELS = [
     },
   },
   {
-    id: 'aurelia', land: { mode: 'city', night: false },
-    features: { run: 2, hop: 2, elevator: 3, rail: 3, mover: 2, climb: 2, ring: 1, yard: 1, turn: 2 }, name: 'Aurelia', blurb: 'Vita torn, mässing och turkost glas i guldljus.',
-    detail: { deck: { top: 'tile', side: 'panel', strength: 0.35 } },
+    id: 'aurelia', land: { mode: 'city', style: 'deco' },
+    features: { run: 2, hop: 2, elevator: 3, rail: 3, mover: 2, climb: 2, ring: 1, yard: 1, turn: 2 }, name: 'Aurelia', blurb: 'En gammal storstad i ljus sten, mässing och hängande trädgårdar.',
+    detail: { deck: { top: 'pave', side: 'blocks', scale: 0.13, strength: 0.7, rough: 0.92, metal: 0 } },
     style: 'slab', seed: 53, gravity: 1,
-    sky: { top: 0x3a5fb0, horizon: 0xffc98a, bottom: 0xffe0b0, sun: 0xffd890, clouds: { lit: 0xffffff, shade: 0xe8c4a8, cover: 0.55, alpha: 0.85, band: 0xffe4c4, bandAlpha: 0.6 } },
-    haze: { color: 0xf8dcbc, density: 0.005, falloff: 0.04, offset: -22, max: 0.6 },
-    fog: { color: 0xf0c8a0, near: 70, far: 360 },
-    sun: { color: 0xffd8a0, intensity: 2.8, dir: [-0.7, 0.45, 0.4] }, hemi: { sky: 0xffe8cc, ground: 0x8a7a6a, intensity: 1.0 },
-    floor: { kind: 'water', color: 0x2fa8b0 },
-    planets: [{ color: 0xffe0c0, size: 60, az: 2.6, el: 0.25, ring: true }],
+    sky: { top: 0x16418c, horizon: 0x86b0dc, bottom: 0xa8c4dc, sun: 0xfff0d0, clouds: { lit: 0xffffff, shade: 0x8fa4c0, cover: 0.5, alpha: 1, band: 0xf4f8ff, bandAlpha: 0.7, scale: 0.7 } },
+    haze: { color: 0x7f9cbc, density: 0.004, falloff: 0.04, offset: -14, max: 0.6 },
+    fog: { color: 0x86a4c4, near: 110, far: 640 },
+    sun: { color: 0xffe9c2, intensity: 3.0, dir: [-0.62, 0.55, 0.45] }, hemi: { sky: 0x9ab4d8, ground: 0x5a5a40, intensity: 0.85 },
+    floor: { kind: 'water', color: 0x2a6a78 },
+    planets: [{ color: 0xd8dce8, size: 26, az: 2.6, el: 0.5 }],
     music: { root: 196, scale: [0, 2, 4, 5, 7, 9, 11], bpm: 112, wave: 'square' },
-    pal: { top: 0xf4efe4, rock: 0xe6dccb, under: 0xb8ab98, trim: 0xe2b041, light: 0x7ff4ff, seams: 0xd8cdb8, pad: 0x2fd0c0, rampTop: 0xefe6d6, rails: true },
+    pal: { top: 0xb9ad8e, rock: 0x9a917a, under: 0x6a6658, trim: 0xb6ab8e, kerb: 0xcabf9f, light: null, lawn: 0x6b7f2c, railStyle: 'stone', rail: 0xc8382a, pad: 0x2fb0a0, rampTop: 0xb9ad8e, rails: true },
     edge(b, q, rnd) {
       const k = rnd();
-      if (k < 0.3) lamp(b.B, q.x, q.y, q.z, 1.1, 0xfff1c4, 0xc8a050);
-      else if (k < 0.5) { b.B.add(S.geo.cyl24, 'std', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.3, q.z).multiply(new THREE.Matrix4().makeScale(0.6, 0.6, 0.6)), 0xe2b041); tree(b.B, q.x, q.y + 0.6, q.z, 0.55, rnd, { trunk: 0x8a6a48 }); b.solid(q, 0.6, 2); }
-      else if (k < 0.65) banner(b.B, q.x, q.y, q.z, rnd() * 3, 0.9, [0x1fb5a8, 0xe2b041][Math.floor(rnd() * 2)]);
-      else if (k < 0.8) { b.B.add(S.geo.cyl24, 'std', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.3, q.z).multiply(new THREE.Matrix4().makeScale(0.8, 0.6, 0.8)), 0xd8cdb8); for (let i = 0; i < 3; i++) flower(b.B, q.x + (rnd() - 0.5) * 0.8, q.y + 0.6, q.z + (rnd() - 0.5) * 0.8, rnd, [0xff86b0, 0xffd23c]); }
-      else rock(b.B, q.x, q.y, q.z, 0.3, rnd, 0xe2b041);
+      if (k < 0.22) globeLamp(b.B, q.x, q.y, q.z, 1.05);
+      else if (k < 0.5) { ballTree(b.B, q.x, q.y, q.z, 0.75 + rnd() * 0.3, rnd); b.solid(q, 0.5, 2.4); }
+      else if (k < 0.66) leafPlant(b.B, q.x, q.y, q.z, 0.8, rnd, 0x7cc23a, 0.9 + rnd());
+      else if (k < 0.85) spikes(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.5, rnd);
+      else bush(b.B, q.x, q.y, q.z, 0.8, rnd, [0x6c8a24, 0x5c7c20]);
     },
-    vista(b, box, rnd) {
-      scatter(b, box, rnd, 16, 50, 150, (x, y, z) => cloud(b.B, x, y + 30 + rnd() * 25, z, 3, rnd, 0xffe8d0), 30);
-    },
+    vista() {},
     script(b) {
       b.start(16, 12)
         .ground(14, 8).crates('w3').nuts(4)
@@ -329,45 +319,42 @@ export const LEVELS = [
     },
   },
   {
-    id: 'glodverket', genSeed: 4, land: { terrace: 3.5, rim: 60, sea: true, base: 3,
-      top: 0x6a5850, top2: 0x7a6252, cliff: 0x4a3c38, cliff2: 0x5e4438, low: 0xff7a30, relief: 1.1,
-      flat(b, q, rnd) { const k = rnd(); if (k < 0.15) tank(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.8, [0x8a6a4a, 0x6a7280, 0xa05a3a][Math.floor(rnd() * 3)]); else if (k < 0.3) chimney(b.B, q.x, q.y, q.z, 0.8, 8 + rnd() * 10); else if (k < 0.7) rock(b.B, q.x, q.y, q.z, 0.6 + rnd(), rnd, 0x2a2228); },
-      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 1 + rnd(), rnd, 0x241c1c); },
-      landmark(b, q, rnd) { chimney(b.B, q.x, q.y, q.z, 2, 30 + rnd() * 20); tank(b.B, q.x + 8, q.y, q.z, 2, 0x8a6a4a); tank(b.B, q.x - 7, q.y, q.z + 5, 1.6, 0x6a7280); block(b.B, q.x, q.y, q.z - 12, 14, 12, 10, rnd() * 3, { wall: 0x3a3f4a, window: 0xff9a3a, trim: 0xffb02e }); },
+    id: 'glodverket', genSeed: 4, land: { terrace: 5, rim: 60, sea: true, base: 3,
+      top: 0xac8452, top2: 0xc09a62, top3: 0x8a6640, cliff: 0x6c5244, cliff2: 0x503e36, cliff3: 0x86684e, low: 0x7a3418, relief: 1.1,
+      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.2) crag(b.B, q.x, q.y - 0.5, q.z, 1 + rnd() * 1.2, rnd, 0x7e5a42, null, 0.28); else if (k < 0.34) thornTree(b.B, q.x, q.y, q.z, 1 + rnd() * 0.6, rnd); else if (k < 0.5) gourd(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.9, rnd); else if (k < 0.57) tank(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.8, 0x7a7468); else if (k < 0.64) chimney(b.B, q.x, q.y, q.z, 0.9, 8 + rnd() * 10); else if (!far) { spikes(b.B, q.x, q.y, q.z, 0.8, rnd, 0x9ac8b8); pebbles(b.B, q.x + 1, q.y, q.z, rnd, 0x7a5638); } },
+      slope(b, q, rnd) { crag(b.B, q.x, q.y - 1, q.z, 1.5 + rnd(), rnd, 0x74523c, null, 0.3); },
+      landmark(b, q, rnd) { chimney(b.B, q.x, q.y, q.z, 2, 30 + rnd() * 20); saucer(b.B, q.x + 14, q.y - 0.4, q.z, 1.8, rnd, { wall: 0x7a7468, roof: 0x5a564e, band: 0x4a4a44, light: 0x5ae0a0 }); tank(b.B, q.x - 9, q.y, q.z + 5, 2, 0x7a7468); pipe(b.B, q.x - 9, q.y + 5, q.z + 5, q.x + 14, q.y + 3, q.z, 0.7, 0x6a645a); },
       settle(b, q, rnd, yaw) {
-        const pal = { metal: 0x5a5a66, trim: 0xff8a2a, light: 0xff6a2a, window: 0xffb060 };
+        const pal = { metal: 0x7a7468, trim: 0x4e4a44, light: 0x5ae0a0, window: 0x5ae0a0 };
         part(b, q, yaw, 0, 0, (x, y, z) => { outpost(b.B, x, y, z, yaw + Math.PI / 2, 1.1, rnd, pal); b.solid(V(x, y, z), 3.2, 3.6); });
         part(b, q, yaw, -9, -3, (x, y, z) => { chimney(b.B, x, y, z, 1, 12); b.solid(V(x, y, z), 1, 12); });
-        part(b, q, yaw, 9, -2, (x, y, z) => { tank(b.B, x, y, z, 1, 0x8a8a96); b.solid(V(x, y, z), 1.5, 5); });
-        part(b, q, yaw, 5, 6, (x, y, z) => { generator(b.B, x, y, z, yaw, 1, rnd, { light: 0xff6a2a, metal: 0x6a6a76 }); b.solid(V(x, y, z), 1.3, 2); });
+        part(b, q, yaw, 9, -2, (x, y, z) => { tank(b.B, x, y, z, 1.2, 0x7a7468); b.solid(V(x, y, z), 1.8, 5); });
+        part(b, q, yaw, 5, 6, (x, y, z) => { gourd(b.B, x, y, z, 1.2, rnd); b.solid(V(x, y, z), 1.2, 1.4); });
       },
     },
-    features: { run: 2, hop: 2, mover: 3, spinner: 2, elevator: 2, rail: 2, ring: 1, climb: 1, yard: 1, turn: 2 }, name: 'Glödverket', blurb: 'Ett gjuteri över en sjö av lava.',
-    detail: { ground: { top: 'regolith', side: 'rock', sideScale: 0.12 }, deck: { top: 'panel', strength: 0.45 } },
+    features: { run: 2, hop: 2, mover: 3, spinner: 2, elevator: 2, rail: 2, ring: 1, climb: 1, yard: 1, turn: 2 }, name: 'Glödverket', blurb: 'Ett gjuteri i en ockragul öken med floder av lava.',
+    detail: { ground: { top: 'sand', side: 'crag', scale: 0.12, sideScale: 0.08, strength: 0.65 }, deck: { top: 'panel', strength: 0.5, rough: 0.7, metal: 0.2 } },
     weather: { smoke: 0x4a3a3a },
     style: 'slab', seed: 67, gravity: 1,
-    sky: { top: 0x2a1424, horizon: 0xd8603a, bottom: 0xff8a3a, sun: 0xffa060, clouds: { lit: 0xff8a4a, shade: 0x2a1216, cover: 0.34, alpha: 0.92, band: 0x8a2a1a, bandAlpha: 0.5 } },
-    haze: { color: 0xb0502a, density: 0.008, falloff: 0.05, offset: -4, max: 0.75, start: 40 },
-    range: { color: 0x3a2420, height: 130 },
-    fog: { color: 0x8a3e2a, near: 90, far: 480 },
-    sun: { color: 0xffb080, intensity: 2.2, dir: [0.4, 0.7, 0.3] }, hemi: { sky: 0xff9a6a, ground: 0x3a2020, intensity: 0.9 },
+    sky: { top: 0x54362c, horizon: 0xd0946a, bottom: 0xd8a474, sun: 0xffd080, clouds: { lit: 0xf0a04a, shade: 0x5a2c1c, cover: 0.36, alpha: 0.9, band: 0xb0501c, bandAlpha: 0.55, scale: 0.7 } },
+    haze: { color: 0xb87c4c, density: 0.003, falloff: 0.05, offset: -4, max: 0.65, start: 40 },
+    range: { color: 0x5a3626, height: 130 },
+    fog: { color: 0xae8462, near: 130, far: 640 },
+    sun: { color: 0xffe2b4, intensity: 2.7, dir: [0.5, 0.55, 0.3] }, hemi: { sky: 0xb0a0a8, ground: 0x6a4a34, intensity: 0.95 },
     floor: { kind: 'lava', color: 0xff5a10 },
     planets: [{ color: 0xff8a5a, size: 45, az: 1.4, el: 0.4 }],
     music: { root: 146.8, scale: [0, 1, 3, 5, 7, 8], bpm: 120, wave: 'sawtooth' },
-    pal: { top: 0x5a6270, rock: 0x3a3f4a, under: 0x24272e, trim: 0xffb02e, light: 0xff7a2a, seams: 0x464c58, pad: 0xffb02e, rampTop: 0x6a7280 },
+    pal: { top: 0x8a8274, rock: 0x5a5248, under: 0x3a342e, trim: 0xc88a2c, kerb: 0x4e4840, light: 0x4ad890, seams: 0x6a6256, pad: 0xe0862c, rampTop: 0x968c7c },
     edge(b, q, rnd, a) {
       const k = rnd();
-      if (k < 0.25) { tank(b.B, q.x, q.y, q.z, 0.45, 0x8a6a4a); b.solid(q, 0.7, 2.5); }
-      else if (k < 0.45) lamp(b.B, q.x, q.y, q.z, 1, 0xffa040, 0x24272e);
-      else if (k < 0.6) { b.B.add(S.geo.box, 'std', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.5, q.z), 0x8a5a3a); }
-      else if (k < 0.75) pipe(b.B, q.x, q.y + 0.4, q.z, q.x + Math.cos(a.yaw) * 2, q.y + 0.4, q.z - Math.sin(a.yaw) * 2, 0.22, 0xb08a5a);
-      else rock(b.B, q.x, q.y, q.z, 0.4, rnd, 0x2a2228);
+      if (k < 0.2) { tank(b.B, q.x, q.y, q.z, 0.45, 0x7a7468); b.solid(q, 0.7, 2.5); }
+      else if (k < 0.38) lamp(b.B, q.x, q.y, q.z, 1, 0xffc070, 0x34302a);
+      else if (k < 0.55) { gourd(b.B, q.x, q.y, q.z, 0.5, rnd); b.solid(q, 0.45, 0.8); }
+      else if (k < 0.7) pipe(b.B, q.x, q.y + 0.4, q.z, q.x + Math.cos(a.yaw) * 2, q.y + 0.4, q.z - Math.sin(a.yaw) * 2, 0.22, 0x8a8274);
+      else pebbles(b.B, q.x, q.y, q.z, rnd, 0x7a5638);
     },
     vista(b, box, rnd) {
-      scatter(b, box, rnd, 22, 10, 100, (x, y, z) => chimney(b.B, x, y - 20, z, 1.6 + rnd(), 30 + rnd() * 25), 12);
-      scatter(b, box, rnd, 18, 10, 90, (x, y, z) => tank(b.B, x, y - 20, z, 2 + rnd() * 2, [0x8a6a4a, 0x6a7280, 0xa05a3a][Math.floor(rnd() * 3)]), 12);
-      scatter(b, box, rnd, 26, 10, 100, (x, y, z) => { const yy = y - 26 + rnd() * 14, ex = x + (rnd() - 0.5) * 30, ez = z + (rnd() - 0.5) * 30; if (b.areas.some((ar) => Math.hypot(ar.cx - ex, ar.cz - ez) < 26)) return; pipe(b.B, x, yy, z, ex, yy + (rnd() - 0.5) * 6, ez, 0.8 + rnd(), 0x7a5a4a); }, 10);
-      scatter(b, box, rnd, 20, 15, 110, (x, y, z) => block(b.B, x, y - 20, z, 10 + rnd() * 8, 14 + rnd() * 20, 10 + rnd() * 8, rnd() * 3, { wall: 0x3a3f4a, window: 0xff9a3a, trim: 0xffb02e }), 12);
+      scatter(b, box, rnd, 14, 10, 100, (x, y, z) => chimney(b.B, x, y - 20, z, 1.6 + rnd(), 30 + rnd() * 25), 12);
     },
     script(b) {
       b.start(16, 12)
@@ -386,49 +373,41 @@ export const LEVELS = [
     },
   },
   {
-    id: 'korallrev', land: { rim: -30,
-      top: 0x3fae52, top2: 0x6cc456, top3: 0x2a8a48, cliff: 0x6a5a52, cliff2: 0x4a3e3a, cliff3: 0x8a7a6a, low: 0xf4e4b0, sea: true, base: -3, relief: 0.9,
-      flat(b, q, rnd) { const k = rnd(); if (k < 0.5) palm(b.B, q.x, q.y, q.z, 1 + rnd() * 0.4, rnd); else if (k < 0.7) rock(b.B, q.x, q.y, q.z, 0.5 + rnd(), rnd, 0xa89888); },
-      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 0.8 + rnd(), rnd, 0x8a7a6a); },
-      shore(b, q, rnd) { if (rnd() < 0.4) palm(b.B, q.x, q.y, q.z, 1.1, rnd); else rock(b.B, q.x, q.y, q.z, 0.4, rnd, 0xc8b8a0); },
-      landmark(b, q, rnd) { lighthouse(b.B, q.x, q.y, q.z, 1.4); },
+    id: 'korallrev', land: { rim: -30, terrace: 5,
+      top: 0x5a8c2a, top2: 0x6e9c30, top3: 0x44742a, cliff: 0x6a6252, cliff2: 0x524c40, cliff3: 0x807662, low: 0xd8b872, sea: true, base: -24, relief: 1.4, upBias: 0.68, beach: 3.2,
+      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.3) palm(b.B, q.x, q.y, q.z, 1.1 + rnd() * 0.5, rnd); else if (k < 0.46) acacia(b.B, q.x, q.y, q.z, 1.1 + rnd() * 0.5, rnd); else if (k < 0.6) crag(b.B, q.x, q.y - 0.5, q.z, 1 + rnd(), rnd, 0x746a58, 0x68a82c); else if (!far) { leafPlant(b.B, q.x, q.y, q.z, 0.9 + rnd() * 0.4, rnd, 0x86c832); spikes(b.B, q.x + 1.4, q.y, q.z + 0.6, 0.8, rnd); } },
+      slope(b, q, rnd) { crag(b.B, q.x, q.y - 1, q.z, 1.4 + rnd(), rnd, 0x6a6252, 0x68a82c); },
+      shore(b, q, rnd) { const k = rnd(); if (k < 0.35) palm(b.B, q.x, q.y, q.z, 1.2, rnd); else if (k < 0.6) crag(b.B, q.x, q.y - 0.6, q.z, 0.8 + rnd() * 0.8, rnd, 0x6a6252); else pebbles(b.B, q.x, q.y, q.z, rnd, 0xb89a5a); },
+      landmark(b, q, rnd) { resort(b.B, q.x, q.y - 0.5, q.z, 1.7, rnd); },
       settle(b, q, rnd, yaw) {
-        const pal = { wall: 0xfaf6ee, roof: 0xff7a6a, trim: 0x2fb5a8, window: 0x9feaff };
-        part(b, q, yaw, 0, 0, (x, y, z) => { domeHut(b.B, x, y, z, yaw, 1.05, rnd, pal); b.solid(V(x, y, z), 2.8, 4); });
-        part(b, q, yaw, 9, -3, (x, y, z) => { domeHut(b.B, x, y, z, yaw + 0.5, 0.8, rnd, { ...pal, roof: 0x2fb5a8, trim: 0xff7a6a }); b.solid(V(x, y, z), 2.1, 3); });
-        part(b, q, yaw, -9, -2, (x, y, z) => { landingPad(b.B, x, y, z, yaw + 1.2, 0.9, rnd, {}); b.solid(V(x, y, z), 3.8, 1.3); });
-        part(b, q, yaw, 4, 6, (x, y, z) => palm(b.B, x, y, z, 1, rnd));
-        part(b, q, yaw, -3, 7, (x, y, z) => palm(b.B, x, y, z, 0.9, rnd));
+        part(b, q, yaw, 0, -2, (x, y, z) => { resort(b.B, x, y, z, 0.85, rnd); b.solid(V(x, y, z), 4, 10); });
+        part(b, q, yaw, -11, -2, (x, y, z) => { landingPad(b.B, x, y, z, yaw + 1.2, 0.9, rnd, {}); b.solid(V(x, y, z), 3.8, 1.3); });
+        part(b, q, yaw, 7, 5, (x, y, z) => palm(b.B, x, y, z, 1.1, rnd));
+        part(b, q, yaw, -5, 7, (x, y, z) => palm(b.B, x, y, z, 1, rnd));
       },
     },
-    features: { run: 2, hop: 3, mover: 2, bounce: 2, ring: 3, rail: 2, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Korallrev', blurb: 'Palmöar, fyrar och turkost vatten.',
-    detail: { ground: { top: 'sand', side: 'rock', sideScale: 0.12, strength: 0.45 } },
+    features: { run: 2, hop: 3, mover: 2, bounce: 2, ring: 3, rail: 2, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Korallrev', blurb: 'Turkos lagun, mörka klippor med gräs på toppen och en semesterort.',
+    detail: { ground: { top: 'lawn', side: 'crag', scale: 0.12, sideScale: 0.11, strength: 0.75 } },
     style: 'island', seed: 79, gravity: 1,
-    sky: { top: 0x2f8fe8, horizon: 0xa8f0ff, bottom: 0xd8fbff, sun: 0xfff6d0, clouds: { lit: 0xffffff, shade: 0xa8cce8, cover: 0.56, alpha: 0.9, band: 0xffffff, bandAlpha: 0.5 } },
-    haze: { color: 0xc8eeff, density: 0.003, falloff: 0.04, offset: -8, max: 0.4 },
-    fog: { color: 0xb8ecff, near: 160, far: 720 },
-    sun: { color: 0xfff4dc, intensity: 2.9, dir: [0.2, 0.9, 0.4] }, hemi: { sky: 0xc0f0ff, ground: 0xe8d8a8, intensity: 1.1 },
-    floor: { kind: 'water', color: 0x22c4c8 },
+    sky: { top: 0x2c5c9c, horizon: 0x94bcd4, bottom: 0xb4d4dc, sun: 0xfff4d4, clouds: { lit: 0xffffff, shade: 0x8496ac, cover: 0.42, alpha: 1, band: 0xf0f6fa, bandAlpha: 0.6, scale: 0.7 } },
+    haze: { color: 0x9cc0cc, density: 0.0025, falloff: 0.04, offset: -8, max: 0.4 },
+    fog: { color: 0x98bccc, near: 150, far: 720 },
+    sun: { color: 0xfff0ca, intensity: 3.1, dir: [0.45, 0.7, 0.4] }, hemi: { sky: 0xa8cce0, ground: 0x7a7040, intensity: 0.85 },
+    floor: { kind: 'water', color: 0x1fb0a8 },
     planets: [{ color: 0xffffff, size: 26, az: -1.2, el: 0.4 }, { color: 0xffc8a0, size: 12, az: -0.8, el: 0.55 }],
     music: { root: 220, scale: [0, 2, 4, 7, 9], bpm: 104, wave: 'triangle' },
-    pal: { bridge: 'rope', top: 0xe8d49a, top2: 0xd8c084, edge: 0x5aae4a, rock: 0x7a6a5e, rock2: 0x54483f, tufts: 0x7cc65a, flowers: [0xff6f61, 0xffd23c], trim: 0xb08a5a, pad: 0xff6f9a, rampTop: 0xe8d8a8 },
+    pal: { bridge: 'rope', top: 0xd0aa5c, top2: 0xdcbc74, edge: 0xa8823c, rock: 0x746a58, rock2: 0x4e483c, tufts: 0x7ab032, trim: 0x8a6a48, pad: 0x2fb0a0, rampTop: 0xb09a6c },
     edge(b, q, rnd) {
       const k = rnd();
-      if (k < 0.35) { palm(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.3, rnd); b.solid(q, 0.3, 3); }
-      else if (k < 0.55) coral(b.B, q.x, q.y, q.z, 0.8, rnd);
-      else if (k < 0.7) rock(b.B, q.x, q.y, q.z, 0.5, rnd, 0xa89888);
-      else if (k < 0.8) lamp(b.B, q.x, q.y, q.z, 0.9, 0xfff1c4, 0x8a6a48);
-      else { b.B.add(S.geo.cyl, 'std', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.4, q.z).multiply(new THREE.Matrix4().makeScale(0.4, 0.8, 0.4)), 0x9a6a3a); }
+      if (k < 0.25) { palm(b.B, q.x, q.y, q.z, 0.8 + rnd() * 0.3, rnd); b.solid(q, 0.3, 3); }
+      else if (k < 0.4) leafPlant(b.B, q.x, q.y, q.z, 0.8, rnd, 0x86c832);
+      else if (k < 0.52) coral(b.B, q.x, q.y, q.z, 0.7, rnd);
+      else if (k < 0.62) globeLamp(b.B, q.x, q.y, q.z, 1);
+      else if (k < 0.85) spikes(b.B, q.x, q.y, q.z, 0.7 + rnd() * 0.4, rnd);
+      else pebbles(b.B, q.x, q.y, q.z, rnd, 0x9a8a68);
     },
     vista(b, box, rnd) {
-      scatter(b, box, rnd, 30, 10, 120, (x, y, z) => {
-        const yy = b.floorY + 0.2, r = 4 + rnd() * 8;
-        island(b.B, x, yy + 1, z, r, 4, b.pal, Math.floor(rnd() * 999), rnd, true);
-        for (let i = 0; i < Math.floor(r / 3); i++) palm(b.B, x + (rnd() - 0.5) * r, yy + 1, z + (rnd() - 0.5) * r, 1.4, rnd);
-      }, 12);
-      scatter(b, box, rnd, 5, 30, 90, (x, y, z) => { const yy = b.floorY + 1; island(b.B, x, yy, z, 5, 4, b.pal, 5, rnd, true); lighthouse(b.B, x, yy, z, 1.3); }, 25);
       scatter(b, box, rnd, 10, 10, 90, (x, y, z) => boat(b.B, x, b.floorY + 0.2, z, rnd() * 6, 1.2), 12);
-      scatter(b, box, rnd, 14, 60, 160, (x, y, z) => cloud(b.B, x, y + 30 + rnd() * 30, z, 3 + rnd() * 2, rnd), 30);
     },
     script(b) {
       b.start(16, 12)
@@ -446,9 +425,9 @@ export const LEVELS = [
   },
   {
     id: 'kristall', land: { terrace: 4, rim: -40,
-      top: 0x5a4a7a, top2: 0x6a5a8a, cliff: 0x3a2f55, cliff2: 0x241c3a, low: 0x1a0a30, relief: 1.2,
+      top: 0x564a68, top2: 0x665a76, cliff: 0x40364e, cliff2: 0x2a2436, cliff3: 0x544864, low: 0x1a0a30, relief: 1.2,
       flat(b, q, rnd) { const k = rnd(); if (k < 0.5) crystal(b.B, q.x, q.y, q.z, 0.7 + rnd() * 1.2, rnd, [0xb084f5, 0x6fe0ff, 0xff86d8][Math.floor(rnd() * 3)], [0xd8b0ff, 0x9ff6ff, 0xffb0e8][Math.floor(rnd() * 3)]); else if (k < 0.75) mushroom(b.B, q.x, q.y, q.z, 0.6 + rnd() * 0.6, rnd, 0x4fc3f7, 0xd8c8ff, 0xb0f8ff); },
-      slope(b, q, rnd) { crystal(b.B, q.x, q.y, q.z, 0.6, rnd, 0x8a5ad5, 0xd8b0ff); },
+      slope(b, q, rnd) { if (rnd() < 0.6) crag(b.B, q.x, q.y - 1, q.z, 1.3 + rnd(), rnd, 0x4a4058, null, 0.2); else crystal(b.B, q.x, q.y, q.z, 0.8, rnd, 0x7a5ab0, 0xc8a8e8); },
       landmark(b, q, rnd) { crystal(b.B, q.x, q.y, q.z, 4 + rnd() * 3, rnd, 0x8a5ad5, 0xd8b0ff); },
       settle(b, q, rnd, yaw) {
         const pal = { metal: 0x8a7ab0, trim: 0x4ff6ff, light: 0xd8a8ff, window: 0xd8a8ff };
@@ -459,12 +438,12 @@ export const LEVELS = [
       },
     },
     features: { run: 2, hop: 2, spinner: 3, elevator: 2, ring: 3, rail: 2, climb: 1, yard: 1, turn: 2 }, name: 'Kristallgrottan', blurb: 'Glödande kristaller i en lila natt.',
-    detail: { ground: { top: 'regolith', side: 'strata' } },
+    detail: { ground: { top: 'regolith', side: 'crag', scale: 0.16, sideScale: 0.09, strength: 0.7 } },
     style: 'island', seed: 83, gravity: 1, stars: true,
     sky: { top: 0x0d0620, horizon: 0x4a2a7a, bottom: 0x7a4ab0, sun: 0xd0a0ff, clouds: { alpha: 0, bandAlpha: 0, nebula: 0x6a2ab0 } },
     haze: { color: 0x4a2a80, density: 0.01, falloff: 0.035, offset: -14, max: 0.85 },
-    fog: { color: 0x2a1a4a, near: 35, far: 230 },
-    sun: { color: 0xc8a8ff, intensity: 1.6, dir: [0.3, 0.8, 0.2] }, hemi: { sky: 0x9a7aff, ground: 0x2a1a3a, intensity: 1.3 },
+    fog: { color: 0x3c2c58, near: 60, far: 340 },
+    sun: { color: 0xe4d4f4, intensity: 2.2, dir: [0.4, 0.65, 0.2] }, hemi: { sky: 0xa898d0, ground: 0x4a3c50, intensity: 1.3 },
     floor: { kind: 'void', color: 0x1a0a30 },
     planets: [{ color: 0xc8a0ff, size: 50, az: 0.0, el: 0.3, ring: true }],
     music: { root: 185, scale: [0, 2, 3, 6, 7, 10], bpm: 90, wave: 'sine' },
@@ -498,30 +477,28 @@ export const LEVELS = [
     },
   },
   {
-    id: 'neonia', land: { mode: 'city', night: true },
+    id: 'neonia', land: { mode: 'city', style: 'steel' },
     features: { run: 2, hop: 2, rail: 3, mover: 3, elevator: 2, ring: 2, spinner: 1, yard: 1, turn: 2 },
-    name: 'Neonia', blurb: 'En jättestad i skymningen, med kupoltorn, neon och svävande trafik.',
-    detail: { deck: { top: 'panel', strength: 0.45 } },
-    style: 'slab', seed: 131, gravity: 1, stars: true,
-    sky: { top: 0x24206a, horizon: 0xffa878, bottom: 0xe08a8a, sun: 0xffc890, clouds: { lit: 0xffb48a, shade: 0x5a3478, cover: 0.48, alpha: 0.9, band: 0xff8a70, bandAlpha: 0.7 } },
-    haze: { color: 0xf09a80, density: 0.03, falloff: 0.09, offset: -26, max: 0.95 },
-    fog: { color: 0x8a74a8, near: 120, far: 640 },
-    sun: { color: 0xffb488, intensity: 2.3, dir: [0.55, 0.32, -0.6] }, hemi: { sky: 0x9a8aff, ground: 0x5a3050, intensity: 1.2 },
-    floor: { kind: 'void', color: 0x05060f },
-    planets: [{ color: 0xffb0c8, size: 70, az: 2.2, el: 0.42, ring: true, halo: 0xff9ad0 }, { color: 0xc8d8ff, size: 18, az: 1.5, el: 0.6 }],
+    name: 'Neonia', blurb: 'En jättestad av stål och glas, med röda rälsar och svävande trafik.',
+    detail: { deck: { top: 'pave', side: 'panel', scale: 0.1, strength: 0.62, rough: 0.7, metal: 0.05 } },
+    style: 'slab', seed: 131, gravity: 1,
+    sky: { top: 0x345c8c, horizon: 0xa8c4dc, bottom: 0xb8cfe0, sun: 0xffffff, clouds: { lit: 0xeaf2fa, shade: 0x8ca4bc, cover: 0.46, alpha: 0.85, band: 0xdce8f2, bandAlpha: 0.7, scale: 0.8 } },
+    haze: { color: 0x9ab6d0, density: 0.009, falloff: 0.04, offset: -24, max: 0.92, start: 40 },
+    fog: { color: 0x9ab6d0, near: 110, far: 620 },
+    sun: { color: 0xfff6e6, intensity: 2.9, dir: [0.55, 0.6, -0.5] }, hemi: { sky: 0xaec8e4, ground: 0x4a5264, intensity: 0.95 },
+    floor: { kind: 'void', color: 0x8aa8c0 },
+    planets: [{ color: 0xc8d4e4, size: 44, az: 2.2, el: 0.46, ring: true }],
     music: { root: 174.6, scale: [0, 3, 5, 7, 10], bpm: 118, wave: 'sawtooth' },
-    pal: { top: 0x9aa0b8, rock: 0x5a5e7a, under: 0x3a3c56, trim: 0xffb02e, light: 0x4ff6ff, seams: 0x7a809c, pad: 0xff4fd8, rampTop: 0xa0a6be, rails: true },
+    pal: { top: 0xaebfb2, rock: 0x343a50, under: 0x23283a, trim: 0xe0a828, kerb: 0x3c4056, chevrons: 0xd8a42c, light: null, railStyle: 'steel', rail: 0xd8281c, pad: 0x3a8ad8, rampTop: 0xb9c6ba, rails: true },
     edge(b, q, rnd) {
       const k = rnd();
-      if (k < 0.35) lamp(b.B, q.x, q.y, q.z, 1.1, [0xff4fd8, 0x4ff6ff, 0xffb02e][Math.floor(rnd() * 3)], 0x262c3c);
-      else if (k < 0.55) { b.B.add(S.geo.box, 'std', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.9, q.z).multiply(new THREE.Matrix4().makeScale(0.8, 1.8, 0.6)), 0x2e3650); b.B.add(S.geo.box, 'glow', new THREE.Matrix4().makeTranslation(q.x, q.y + 1.2, q.z + 0.31).multiply(new THREE.Matrix4().makeScale(0.6, 0.7, 0.02)), [0xff4fd8, 0x4ff6ff][Math.floor(rnd() * 2)]); b.solid(q, 0.5, 1.8); }
-      else if (k < 0.7) antenna(b.B, q.x, q.y, q.z, 0.45);
-      else if (k < 0.85) { b.B.add(S.geo.cyl24, 'std', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.35, q.z).multiply(new THREE.Matrix4().makeScale(0.7, 0.7, 0.7)), 0x3a4460); tree(b.B, q.x, q.y + 0.7, q.z, 0.5, rnd, { trunk: 0x4a3a4a, leaves: [0x3fd8a0, 0x2fb890, 0x5af0c0] }); }
-      else pipe(b.B, q.x, q.y + 0.3, q.z, q.x + 1.6, q.y + 0.3, q.z + 0.4, 0.18, 0x5a6480);
+      if (k < 0.3) { bandLamp(b.B, q.x, q.y, q.z, 1.1, 0x14161e, 0xd8a42c, 0xfff4d8); b.solid(q, 0.25, 4); }
+      else if (k < 0.5) { b.B.add(S.geo.cyl24, 'metal', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.6, q.z).multiply(new THREE.Matrix4().makeScale(0.5, 1.2, 0.5)), 0x98a0ae); for (const h of [0.15, 1.15]) b.B.add(S.geo.cyl24, 'metal', new THREE.Matrix4().makeTranslation(q.x, q.y + h, q.z).multiply(new THREE.Matrix4().makeScale(0.56, 0.18, 0.56)), 0x5e3c34); b.solid(q, 0.5, 1.2); }
+      else if (k < 0.7) { b.B.add(S.geo.box, 'std', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.5, q.z).multiply(new THREE.Matrix4().makeScale(0.9, 1.0, 0.9)), 0x2a3050); b.B.add(S.geo.box, 'glow', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.6, q.z).multiply(new THREE.Matrix4().makeScale(0.92, 0.14, 0.5)), 0xf04a30); b.B.add(S.geo.box, 'metal', new THREE.Matrix4().makeTranslation(q.x, q.y + 1.06, q.z).multiply(new THREE.Matrix4().makeScale(1.0, 0.14, 1.0)), 0xd8a42c); b.solid(q, 0.55, 1.1); }
+      else if (k < 0.85) { b.B.add(S.geo.cyl24, 'std', new THREE.Matrix4().makeTranslation(q.x, q.y + 0.25, q.z).multiply(new THREE.Matrix4().makeScale(0.7, 0.5, 0.7)), 0x3c4056); bush(b.B, q.x, q.y + 0.45, q.z, 0.75, rnd, [0x4f7a4a, 0x5a8a50]); }
+      else pipe(b.B, q.x, q.y + 0.25, q.z, q.x + 1.4, q.y + 0.25, q.z + 0.4, 0.16, 0x6a7488);
     },
-    vista(b, box, rnd) {
-      scatter(b, box, rnd, 14, 60, 160, (x, y, z) => cloud(b.B, x, y + 40 + rnd() * 30, z, 3, rnd, 0xffb8a8), 30);
-    },
+    vista() {},
     script(b) {
       b.start(16, 12)
         .ground(14, 8).crates('w3').nuts(4).hint('Akta trafiken! Bilarna flyger mellan tornen.')
@@ -536,21 +513,21 @@ export const LEVELS = [
     },
   },
   {
-    id: 'station', land: { terrace: 2.5, rim: -40,
-      top: 0x8a8f98, top2: 0xa0a4aa, cliff: 0x5a5e66, cliff2: 0x44474e, low: 0x2a2c33, relief: 1.1,
-      flat(b, q, rnd) { const k = rnd(); if (k < 0.55) rock(b.B, q.x, q.y, q.z, 0.4 + rnd() * 1.4, rnd, 0x6a6e76); else if (k < 0.62) antenna(b.B, q.x, q.y, q.z, 0.8); else if (k < 0.68) dome(b.B, q.x, q.y, q.z, 2 + rnd() * 2, {}); },
-      slope(b, q, rnd) { rock(b.B, q.x, q.y, q.z, 1 + rnd(), rnd, 0x50545c); },
-      landmark(b, q, rnd) { dome(b.B, q.x, q.y, q.z, 7, {}); dome(b.B, q.x + 11, q.y, q.z + 3, 4, {}); antenna(b.B, q.x - 8, q.y, q.z, 2.4); tank(b.B, q.x + 4, q.y, q.z - 9, 1.2, 0xe8eef3); },
+    id: 'station', land: { terrace: 4, rim: -40,
+      top: 0x7a6858, top2: 0x8a7866, top3: 0x5e5048, cliff: 0x5c4a3e, cliff2: 0x443832, cliff3: 0x705a4a, low: 0x2a2c33, relief: 1.1,
+      flat(b, q, rnd, far) { const k = rnd(); if (k < 0.35) crag(b.B, q.x, q.y - 0.4, q.z, 0.7 + rnd() * 1.1, rnd, 0x6e5a4a, null, 0.2); else if (k < 0.43) antenna(b.B, q.x, q.y, q.z, 0.8); else if (k < 0.52) tank(b.B, q.x, q.y, q.z, 0.9, 0x6a7478); else if (!far) pebbles(b.B, q.x, q.y, q.z, rnd, 0x6a5a4c); },
+      slope(b, q, rnd) { crag(b.B, q.x, q.y - 1, q.z, 1.4 + rnd(), rnd, 0x5e4c40, null, 0.2); },
+      landmark(b, q, rnd) { saucer(b.B, q.x, q.y - 0.4, q.z, 2.2, rnd, { wall: 0x5a6468, band: 0x3a4448, light: 0x4af0b0 }); dome(b.B, q.x + 17, q.y, q.z + 3, 5, {}); antenna(b.B, q.x - 14, q.y, q.z, 2.4); },
       settle(b, q, rnd, yaw) {
-        const pal = { metal: 0xc8d0d8, trim: 0x4ff6ff, light: 0x7ff4ff };
+        const pal = { metal: 0x6a7478, trim: 0x3f8a74, light: 0x4af0b0, window: 0x4af0b0 };
         part(b, q, yaw, 0, 0, (x, y, z) => { landingPad(b.B, x, y, z, yaw + 1.2, 1.1, rnd, pal); b.solid(V(x, y, z), 4.6, 1.5); });
-        part(b, q, yaw, 10, -3, (x, y, z) => { dome(b.B, x, y, z, 4, {}); b.solid(V(x, y, z), 4, 4); });
+        part(b, q, yaw, 11, -3, (x, y, z) => { saucer(b.B, x, y, z, 0.9, rnd, { wall: 0x5a6468, band: 0x3a4448, light: 0x4af0b0 }); b.solid(V(x, y, z), 3.6, 4); });
         part(b, q, yaw, -10, -3, (x, y, z) => { outpost(b.B, x, y, z, yaw + Math.PI / 2, 1, rnd, pal); b.solid(V(x, y, z), 3, 3.4); });
-        part(b, q, yaw, -4, 7, (x, y, z) => { mast(b.B, x, y, z, 0.9, { trim: 0x4ff6ff }); b.solid(V(x, y, z), 0.8, 15); });
+        part(b, q, yaw, -4, 7, (x, y, z) => { mast(b.B, x, y, z, 0.9, { trim: 0x3f8a74 }); b.solid(V(x, y, z), 0.8, 15); });
       },
     },
-    features: { run: 2, hop: 2, longjump: 2, spinner: 2, rail: 3, elevator: 2, ring: 2, mover: 2, bounce: 1, yard: 1, turn: 2 }, name: 'Stjärnstationen', blurb: 'En rymdstation bland stjärnorna. Här hoppar du längre.',
-    detail: { ground: { top: 'regolith', side: 'rock', sideScale: 0.12 }, deck: { top: 'panel', strength: 0.45 } },
+    features: { run: 2, hop: 2, longjump: 2, spinner: 2, rail: 3, elevator: 2, ring: 2, mover: 2, bounce: 1, yard: 1, turn: 2 }, name: 'Stjärnstationen', blurb: 'En rymdstation på en brun asteroid. Här hoppar du längre.',
+    detail: { ground: { top: 'regolith', side: 'crag', scale: 0.16, sideScale: 0.09, strength: 0.7 }, deck: { top: 'panel', strength: 0.55, rough: 0.6, metal: 0.3 } },
     style: 'slab', seed: 101, gravity: 0.72, stars: true,
     sky: { top: 0x02030a, horizon: 0x1a2a5a, bottom: 0x2a3a7a, sun: 0xe0f0ff, clouds: { alpha: 0, bandAlpha: 0, nebula: 0x2a4aa0 } },
     haze: { color: 0x1a2a5a, density: 0.006, falloff: 0.03, offset: -14, max: 0.7 },
@@ -559,7 +536,7 @@ export const LEVELS = [
     floor: { kind: 'void', color: 0x050814 },
     planets: [{ color: 0x5aa0ff, size: 120, az: 1.9, el: -0.05, ring: true }, { color: 0xd8d0c0, size: 22, az: -0.6, el: 0.45 }],
     music: { root: 164.8, scale: [0, 2, 4, 6, 7, 9, 11], bpm: 100, wave: 'square' },
-    pal: { top: 0xc8d2dc, rock: 0x7a8696, under: 0x4a5462, trim: 0x4fc3f7, light: 0x7ff4ff, seams: 0xaab6c4, pad: 0x4fc3f7, rampTop: 0xd8e0e8 },
+    pal: { top: 0x5f7a8c, rock: 0x4a5258, under: 0x2e3438, trim: 0x8a8274, kerb: 0x3a4246, light: 0x4af0b0, seams: 0x3f5260, pad: 0x3fd0a0, rampTop: 0x6e8898 },
     edge(b, q, rnd) {
       const k = rnd();
       if (k < 0.25) { antenna(b.B, q.x, q.y, q.z, 0.5); b.solid(q, 0.2, 2); }

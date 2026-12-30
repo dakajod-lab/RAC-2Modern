@@ -86,14 +86,14 @@ export function makeSky(L) {
         vec3 sd = normalize(sunDir); float s = max(dot(d, sd), 0.0);
         // a nebula across the sky, for space
         if (neb.r + neb.g + neb.b > 0.0) {
-          float n = fbm(vec2(atan(d.z, d.x) * 2.0, d.y * 3.0) + 3.0);
-          float n2 = fbm(vec2(atan(d.z, d.x) * 4.0 + 7.0, d.y * 6.0));
+          float n = fbm(normalize(d.xz) * 1.8 + d.y * vec2(2.4, -1.9) + 5.0);
+          float n2 = fbm(normalize(d.xz) * 3.6 + d.y * vec2(4.6, -3.8) + 9.0);
           c += neb * smoothstep(0.45, 0.85, n) * (0.6 + 0.6 * n2) * (1.0 - abs(d.y) * 0.6);
         }
         // long thin clouds low along the horizon
         if (bandAlpha > 0.0) {
-          float a = atan(d.z, d.x);
-          float bn = fbm(vec2(a * 6.0, h * 40.0) + time * 0.002);
+          vec2 dn = normalize(d.xz);
+          float bn = fbm(dn * 5.0 + vec2(h * 38.0, h * -31.0) + time * 0.002);
           float bm = smoothstep(0.42, 0.75, bn) * exp(-pow((h - 0.06) * 14.0, 2.0));
           c = mix(c, mix(band, sunCol, pow(s, 4.0) * 0.6), bm * bandAlpha);
         }

@@ -170,8 +170,11 @@ export function slab(B, x, y, z, hx, hz, yaw, depth, pal, rnd) {
   const at = (lx, ly, lz) => [x + r.x * lx + f.x * lz, y + ly, z + r.z * lx + f.z * lz];
   // trim along both long sides
   for (const s of [-1, 1]) {
-    B.add(geo.box, 'metal', mat(at(s * (hx - 0.12), 0.04, 0), [0, yaw, 0], [0.24, 0.1, hz * 2 - 0.1]), pal.trim || 0xe2b041);
-    B.add(geo.box, 'glow', mat(at(s * (hx + 0.005), -0.25, 0), [0, yaw, 0], [0.04, 0.08, hz * 2 - 0.4]), pal.light || 0x7ff4ff);
+    const kerb = pal.kerb ?? 0;
+    if (kerb) B.add(geo.box, 'std', mat(at(s * (hx - 0.35), 0.03, 0), [0, yaw, 0], [0.7, 0.14, hz * 2]), kerb, 0.03);
+    else B.add(geo.box, 'metal', mat(at(s * (hx - 0.12), 0.04, 0), [0, yaw, 0], [0.24, 0.1, hz * 2 - 0.1]), pal.trim || 0xe2b041);
+    if (kerb && pal.chevrons) for (let lz = -hz + 1.2; lz < hz - 0.6; lz += 2.4) B.add(geo.cyl, 'std', mat(at(s * (hx - 0.35), 0.1, lz), [0, yaw + (s > 0 ? 0 : Math.PI), 0], [0.3, 0.05, 0.42]), pal.chevrons);
+    if (pal.light !== null) B.add(geo.box, 'glow', mat(at(s * (hx + 0.005), -0.25, 0), [0, yaw, 0], [0.04, 0.08, hz * 2 - 0.4]), pal.light || 0x7ff4ff);
   }
   // panel seams on top
   if (pal.seams) {
@@ -356,7 +359,7 @@ export function tank(B, x, y, z, s, color) {
 export function chimney(B, x, y, z, s, h) {
   (B.smoke ||= []).push({ x, y: y + h + 0.5, z, s });
   B.add(geo.cyl, 'std', mat([x, y + h / 2, z], [0, 0, 0], [0.9 * s, h, 0.9 * s]), 0x5a4a44, 0.05);
-  for (let k = 2; k < h; k += 3) B.add(geo.cyl, 'std', mat([x, y + k, z], [0, 0, 0], [0.95 * s, 0.35, 0.95 * s]), k % 2 ? 0xd7372b : 0xf2f2f2);
+  for (let k = 2; k < h; k += 3) B.add(geo.cyl, 'std', mat([x, y + k, z], [0, 0, 0], [0.95 * s, 0.35, 0.95 * s]), 0x8a8274);
   B.add(geo.cyl, 'glow', mat([x, y + h + 0.05, z], [0, 0, 0], [0.7 * s, 0.1, 0.7 * s]), 0xff7a2a);
 }
 

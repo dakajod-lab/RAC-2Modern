@@ -102,11 +102,11 @@ const PARTICLES = {
   sandara: { color: 0xffe0b0, size: 0.08, count: 200, drift: [2, 0, 0.5], kind: 'dust' },
   mossmyr: { color: 0xd8ff6a, size: 0.18, count: 140, drift: [0, 0.2, 0], kind: 'firefly' },
   frostheim: { color: 0xffffff, size: 0.14, count: 500, drift: [0.4, -2.2, 0.2], kind: 'snow' },
-  aurelia: { color: 0xffe8b0, size: 0.1, count: 120, drift: [0.3, 0.3, 0], kind: 'firefly' },
+  aurelia: { color: 0xf4f0d8, size: 0.07, count: 90, drift: [0.4, 0.1, 0.1], kind: 'dust' },
   glodverket: { color: 0xff9a3a, size: 0.14, count: 260, drift: [0, 2.0, 0], kind: 'ember' },
   korallrev: { color: 0xffffff, size: 0.1, count: 90, drift: [0.8, 0.2, 0], kind: 'dust' },
   kristall: { color: 0xd8a8ff, size: 0.16, count: 240, drift: [0, 0.5, 0], kind: 'firefly' },
-  neonia: { color: 0xff9adf, size: 0.1, count: 220, drift: [0.3, 0.6, 0], kind: 'firefly' },
+  neonia: { color: 0xffffff, size: 0.07, count: 90, drift: [0.5, 0.1, 0], kind: 'dust' },
   station: { color: 0xbfe8ff, size: 0.08, count: 200, drift: [0, 0.1, 0], kind: 'dust' },
 };
 

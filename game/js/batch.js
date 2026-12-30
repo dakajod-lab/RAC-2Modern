@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from './addons/BufferGeometryUtils.js';
 import { makeDetails, applyDetail } from './detail.js';
+import { cardTexture } from './cards.js';
 
 const tmp = new THREE.Color();
 
@@ -26,7 +27,8 @@ export function makeTerrainMaterial(detail = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRock;')
       .replace('#include <color_fragment>', `{
-        float rag = texture2D(dSide, vDPos.xz * 0.11).r + texture2D(dTop, vDPos.xz * 0.03).r - 1.0;
+        vec2 rq = vDPos.xz + vDPos.y * vec2(0.8, 0.6);
+        float rag = texture2D(dSide, rq * 0.05).r + texture2D(dTop, rq * 0.04).r - 1.0;
         float rk = 1.0 - smoothstep(0.66, 0.74, normalize(vDNrm).y + rag * 0.12);
         diffuseColor.rgb *= mix(vColor, vRock, rk);
       }`);
@@ -49,8 +51,17 @@ export function makeMaterials(detail = {}) {
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.6 }),
     ground: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }),
     cliff: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }),
-    deck: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 }),
+    deck: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: deck.rough ?? 0.5, metalness: deck.metal ?? 0.3 }),
+    crag: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+    stone: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+    leaf: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+    path: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    card: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: cardTexture(), alphaTest: 0.42, side: THREE.DoubleSide }),
   };
+  applyDetail(m.crag, D, { top: 'flat', side: 'crag', scale: 0.2, sideScale: 0.13, strength: 0.8 });
+  applyDetail(m.stone, D, { top: 'flat', side: 'blocks', scale: 0.12, sideScale: 0.14, strength: 0.7 });
+  applyDetail(m.leaf, D, { top: 'leaf', side: 'leaf', scale: 0.3, strength: 0.85 });
+  applyDetail(m.path, D, { top: 'lawn', side: 'flat', scale: 0.2, strength: 0.6 });
   applyDetail(m.ground, D, ground);
   applyDetail(m.cliff, D, { ...ground, sideScale: ground.sideScale * 1.6 });
   applyDetail(m.deck, D, deck);
@@ -73,7 +84,7 @@ export class Batch {
   add(geo, key, matrix, color = 0xffffff, jitter = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     for (const name of Object.keys(g.attributes)) {
-      if (name !== 'position' && name !== 'normal' && name !== 'color') g.deleteAttribute(name);
+      if (name !== 'position' && name !== 'normal' && name !== 'color' && !(name === 'uv' && key === 'card')) g.deleteAttribute(name);
     }
     if (!g.attributes.normal) g.computeVertexNormals();
     if (matrix) g.applyMatrix4(matrix);
@@ -103,7 +114,7 @@ export class Batch {
       if (!list.length) continue;
       const merged = mergeGeometries(list, false);
       const m = new THREE.Mesh(merged, this.mats[key]);
-      m.castShadow = key !== 'glow' && key !== 'glass' && key !== 'ground';
+      m.castShadow = key !== 'glow' && key !== 'glass' && key !== 'ground' && key !== 'path';
       m.receiveShadow = key !== 'glow';
       m.matrixAutoUpdate = false;
       m.updateMatrix();

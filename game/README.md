@@ -48,16 +48,16 @@ en handkontroll, så klicka eller tryck en gång för att få ljud.
 
 | | Planet | Miljö | Nytt |
 |---|---|---|---|
-| 1 | Vindhem | Gröna kullar med klippor, byar av kupolhus och hängbroar | Hopp, lådor, dubbelhopp, glidning, en rörlig platta |
-| 2 | Sandara | Röda raviner och basarer | Räls och studsplattor |
-| 3 | Mossmyr | Jättesvampar i ett regnigt träsk | Plattor i rad, en snurrande skiva, zip-ringar |
-| 4 | Frostheim | Snö och norrsken | Ringar och snurrande isskivor |
-| 5 | Aurelia | En framtidsstad i dagsljus: kupoltorn i krämvitt och turkost ur kanalerna | Gångbroar med räcken, hissar, långa räls mellan tornen |
-| 6 | Glödverket | Ett gjuteri över lava | Snabba plattor och explosiva lådor |
-| 7 | Korallrev | Palmöar och fyrar | Långa svingar och flottar |
+| 1 | Vindhem | Gröna dalar med ljusa klippor, stenbyar med kupoler och hängbroar | Hopp, lådor, dubbelhopp, glidning, en rörlig platta |
+| 2 | Sandara | Ljus öken med vita klippor, tältsegel och hyddor | Räls och studsplattor |
+| 3 | Mossmyr | Ett mörkt, regnigt träsk med hängande mossa | Plattor i rad, en snurrande skiva, zip-ringar |
+| 4 | Frostheim | Blå snö, skifferklippor och norrsken | Ringar och snurrande isskivor |
+| 5 | Aurelia | En stad av sten, mässing och hängande trädgårdar, i dagsljus | Gångbroar med räcken, hissar, långa räls mellan tornen |
+| 6 | Glödverket | Ett gjuteri i en ockragul öken med lava | Snabba plattor och explosiva lådor |
+| 7 | Korallrev | En turkos lagun med klippor och hotelltorn | Långa svingar och flottar |
 | 8 | Kristallgrottan | Glödande kristaller i en lila natt | Två snurrande skivor i rad |
-| 9 | Neonia | En jättestad i skymningen med kupoltorn, neon och flygande trafik | Svävande plattor, långa räls och ringar mellan skyskraporna |
-| 10 | Stjärnstationen | En rymdstation | Låg gravitation, allt på en gång |
+| 9 | Neonia | En jättestad av stål och glas i ljusblått dis | Svävande plattor, långa räls och ringar mellan skyskraporna |
+| 10 | Stjärnstationen | En rymdstation på en brun asteroid | Låg gravitation, allt på en gång |
 
 Lådor: **trä** går sönder direkt, **metall** tål två slag, **röda** smäller efter en stund och tar
 med sig lådorna runt omkring, och **guld** ger guldmuttrar.
@@ -73,7 +73,9 @@ förvalt på mobiler.
 |---|---|
 | `js/levels.js` | De tio planeterna: färger, ljus, natur och ett kort manus för varje bana |
 | `js/builder.js` | Lägger ut en bana från manuset och kontrollerar att varje hopp går att klara |
-| `js/city.js` | Städerna: rundade torn med kragar och kronor, landningsplattor, skyltar, grav-tåg och filer av flygande bilar |
+| `js/city.js` | Städerna i två stilar, sten och stål: torn, takterrasser, broar, grav-tåg och filer av flygande bilar |
+| `js/kit.js` | Växter, klippor och hus i varje planets stil: stenhus med kupoler, hyddor, träd med mossa, hotelltorn |
+| `js/cards.js` | Målade växter på plana ytor: klängväxter, mossa, blad och gräs |
 | `js/atmos.js` | Luften och himlen: dis som ligger lågt, moln, planeter och berg runt kanten |
 | `js/detail.js` | Ytmönster: gräs, sand, snö, mossa, sten, plåt och plattor, ritade när spelet startar |
 | `js/weather.js` | Regn med blixtar och rök från skorstenar |

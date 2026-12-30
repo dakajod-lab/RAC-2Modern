@@ -25,8 +25,7 @@ med sig därifrån. Allt nedan är egna ord. Inga bilder, banor eller figurer ko
 
 ### Formerna
 
-- **Rundad retrofuturism.** Byggnaderna är kupoler, kapslar, tunnor, ringar och tunna spiror,
-  sällan raka lådor. Konceptkonsten från första spelet beskrev stilen som främmande växtlighet,
+- **Retrofuturism med egen stil per planet.** Kupoler, tunnor, ringar och spiror på sten eller stål. Konceptkonsten från första spelet beskrev stilen som främmande växtlighet,
   kratrar och rundade, strömlinjeformade framtidsbyggnader.
 - **Teknik ute i naturen.** Rör, slangar, antenner, parabolantenner, tankar och maskiner står i
   landskapet. Byggnader klumpar ihop sig till små bosättningar, utposter och landningsplattor.
@@ -47,12 +46,9 @@ med sig därifrån. Allt nedan är egna ord. Inga bilder, banor eller figurer ko
 
 ### Städerna
 
-- **Metropolis och Megapolis** har väldiga skyskrapor som försvinner ner i dis. Där finns
-  flygande bilar i fasta filer på flera höjder, grav-tåg, landningsplattor, broar mellan tornen,
-  och växter och mossa på byggnaderna.
-- **Tornen** har rundade sektioner, kragar och kronor (kupoler, tefat, spiror), band av fönster och
-  färgade detaljer. Stadens botten syns nästan aldrig.
-- **Ljuset skiftar:** klar dag, skymning med röd himmel, eller natt med upplysta fönster.
+- **Två olika stilar:** Metropolis i sten och mässing, Megapolis i stål. Se tabellen nedan.
+- **Vägen går nära husen**, med tak, terrasser och trafik under sig. Stadens botten syns sällan.
+- **Flygande bilar** i fasta filer på flera höjder, broar mellan husen och tåg.
 
 ### Himmel, ljus och luft
 
@@ -62,36 +58,41 @@ med sig därifrån. Allt nedan är egna ord. Inga bilder, banor eller figurer ko
   dalar och mellan tornen. Berg och stadssiluetter står i flera lager bakom varandra.
 - **Liv.** Trafik, skepp, rök, vatten, väder (regn, snö, sand) och blinkande lampor.
 
-### Vad vi ändrade efter analysen
+### Vad inspelningarna visade
 
-- **Ytmönster på allt** (`js/detail.js`): gräs, sand, snö, mossa, skiktad sten, plåtpaneler med
-  nitar och plattor, ritade i början av spelet och lagda i världskoordinater. Platt mark får
-  markens mönster, branta ytor får stenens, så inget sträcks ut i en sluttning. Terrängen väljer
-  gräs eller sten för varje pixel efter lutningen, så klippkanterna blir skarpa.
-- **Klippor med avsatser.** Branta sluttningar bryts upp i hyllor, så kanjonväggar och platåer får
-  lager. Skrevor och klippfötter är mörkare.
-- **Dis och himmel** (`js/atmos.js`): ett dis som är tjockt längst ner och tunnare högre upp, som
-  börjar en bit bort så att det nära förblir klart. En himmel med drivande moln, långa molnband
-  vid horisonten eller en nebulosa i rymden, planeter med band eller kratrar och en ljus kant.
-  Berg i två lager runt kanten av kartan, blekare ju längre bort.
-- **Städer i R&C-anda** (`js/city.js`): torn av staplade trummor med kragar, rundade skivor med
-  avsatser, och torn av kapslar, med kupoler, tefat, spiror, takträdgårdar och antenner. Växter på
-  kragar och avsatser, landningsplattor, broar mellan tornen, reklamskyltar med påhittade märken,
-  ett grav-tåg, flygande bilar nära vägen och en ring av jättetorn i diset runt staden.
-  Gångvägarna står på pelare som försvinner ner i diset.
-- **Neonia i skymning** i stället för mörk natt: lila och orange himmel, varmt dis under staden
-  och tänd fönster.
-- **Bosättningar längs vägen:** var hundrade meter eller så står kupolhus, utposter av plåt,
-  vattentorn, radiomaster, maskiner och landningsplattor med skepp, i varje planets färger.
-- **Väder och liv:** regn med blixtar på Mossmyr, rök från skorstenarna på Glödverket.
-- **Hängbroar** av plank och rep på Vindhem, Mossmyr och Korallrev, metallbroar på de andra.
-- **Bara ljus lyser.** Glöden i bilden kommer bara från lampor och neon, så solbelyst mark är skarp.
+Den första analysen byggde på texter. Därefter tittade vi på inspelningar av ettan och tvåan på
+YouTube, och flera saker stämde inte:
 
-Källor: Insomniacs konceptkonst från första spelet (beskriven på
-[Gameranx](https://gameranx.com/updates/id/8766/article/insomniac-games-celebrates-ratchet-clank-s-10th-anniversary-with-vintage-concept-art/)),
-en intervju med Insomniacs Chad Dezern om upprepad geometri på PS2 ([MCV](https://mcvuk.com/?p=62653)),
-Game Developers postmortem för första spelet, wikisidorna om planeterna i Solana- och
-Bogongalaxerna, och anteckningar om spelens grafikformat från modderingsprojekt.
+| Vi trodde | Så ser det ut |
+|---|---|
+| Städerna är rundade, i pastell och neon | Kerwan är en stad av ljus sten med lutande väggar, valv, mässingskupoler och hängande växter. Megapolis är grått stål i dagsljus, med mörkblå band, röda lampor och gula räcken |
+| Ytorna har fina mönster | Ytorna är mjukt målade, med stora fläckar och skuggor. Nästan inget brus |
+| Starka, mättade färger överallt | Dova färger i mark och sten (oliv, sand, grått), och några få starka accenter |
+| Klippor med vågräta band | Klippor av stora, rundade block med sprickor, och gräs som hänger över kanten |
+| Kupolhus överallt | Varje planet har sin egen byggstil |
+
+Per planet, och vad vi gjorde av det (egna former, inga kopierade byggnader eller banor):
+
+- **Kerwan → Aurelia.** Stentorn i avsatser, fenor och höga valv, mässingskupoler med spiror,
+  klängväxter, runda träd, gräsmattor längs vägen och takträdgårdar under den.
+- **Megapolis → Neonia.** Tjocka ståltorn med band, grå hus med gröna fönster, ljusa torg med stora
+  oregelbundna plattor, gula räcken, röda rälsar och ljusblått dis. Neonia är nu i dagsljus.
+- **Novalis → Vindhem.** Stenhus i trappsteg med mörka lister och kupoler i koppar och lila,
+  dubbla kopparrör, platta träd på vridna stammar, jordstigar med platta stenar.
+- **Barlow och Tabora → Sandara.** Ljus sand, vita klippor, grå molnhimmel, segel på stålbågar och
+  vita hyddor.
+- **Oozla → Mossmyr.** Mörkt träsk under rostbrun himmel, hängande mossa, stenar i mossiga
+  trappsteg, turkosa fönster.
+- **Hoven → Frostheim.** Blå skugga på snön, skifferklippor, stenlagd stig, lyktstolpar, runda
+  stugor under breda tak.
+- **Gaspar → Glödverket.** Ockragul sand, lutande bruna klippblock, törnträd, taggiga kalebasser.
+- **Pokitaru → Korallrev.** Turkost vatten, mörka klippor med gräs på toppen, hotelltorn med guldkant.
+- **Blargs station → Stjärnstationen.** Brun sten, blå plåtgolv och gröna ljuslister.
+
+Vägen står nu nästan överallt på klippelare eller stålben i stället för att sväva. Trean är inte
+genomgången på samma sätt än.
+
+Inspelningarna är bara referens. Inga bilder ur spelen finns i repot.
 
 ## Vad Nilo & Dot gör av det
 
@@ -113,7 +114,7 @@ Bogongalaxerna, och anteckningar om spelens grafikformat från modderingsprojekt
   Branta sluttningar fungerar som väggar, och den som faller långt ner i en ravin börjar om vid
   senaste kontrollpunkten.
 - **Städer.** Aurelia och Neonia har ingen terräng. I stället står hundratals torn på ett rutnät
-  av kvarter runt vägen (`js/city.js`, se ovan). Tornen håller tio meters avstånd från vägen, så
+  av kvarter runt vägen (`js/city.js`, se ovan). Tornen håller minst fem meters avstånd från vägen, så
   vägen går som gångbroar och tak genom stadens gator.
 - **Ratchet & Clank 2-detaljer.** Broar över raviner på naturplaneterna, räcken längs
   gångvägarna i städerna och en automat vid skeppet på varje planet.
