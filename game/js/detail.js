@@ -173,6 +173,11 @@ export function makeDetails() {
     });
   });
   // Paving in large uneven polygons with a pale groove between them.
+  // Glazed square tiles with a small diamond where four corners meet.
+  T.tile = make((px) => {
+    const H = S / 4, n = fbm(151);
+    each(px, (x, y) => { const lx = x % H, ly = y % H, dx = Math.min(lx, H - lx), dy = Math.min(ly, H - ly), id = ((Math.floor(x / H) * 3 + Math.floor(y / H) * 5) % 7) / 7; return dx + dy < H * 0.17 ? 0.2 : dx < 2 || dy < 2 ? 0.3 : 0.5 + id * 0.08 + (n(x, y, 3) - 0.5) * 0.06; });
+  });
   T.pave = make((px) => {
     const c = cells(5, 5, 5), n = fbm(121);
     each(px, (x, y) => { const [a, b, id] = c(x, y), e = b - a; return 0.47 + id * 0.08 + (n(x, y, 3) - 0.5) * 0.12 + (e < 0.07 ? 0.1 : e < 0.13 ? -0.12 : 0); });

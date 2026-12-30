@@ -5,16 +5,16 @@ webbläsaren och behöver ingen skiva, eftersom allt i spelet är gjort från gr
 
 ![Nilo på Vindhem](../docs/images/nilo-vindhem.jpg)
 
-Du spelar **Nilo**, en axolotl-mekaniker med gälar, skyddsglasögon och en kugghammare. **Dot** är en
-liten svävande robot med ett stort linsöga. På varje planet landar ni med skeppet och tar er till
-portalen i slutet. Längs vägen finns lådor att slå sönder och muttrar att samla. På varje planet
-finns också en gömd **stjärnkugge** på en sidostig.
+Du spelar **Nilo**, en *fjuning*: ett litet pälsdjur med långa öron, yvig svans, röd halsduk och en
+kugghammare. **Dot** är en svävande lyktrobot med ett öga och en paraplyhatt. På varje planet landar ni
+med skeppet och tar er till portalen i slutet. Längs vägen finns lådor att slå sönder och muttrar att
+samla. På varje planet finns också en gömd **stjärnkugge** på en sidostig.
 
 Spelet har inga fiender och inga vapen än. Det handlar om hopp, plattformar och lådor.
 
 Varje planet ligger i ett eget landskap med kullar, platåer, raviner och sjöar. Vägen slingrar
-sig fram som stigar och avsatser längs klippor och över raviner, och runt omkring finns skogar,
-byar, torn eller kristaller beroende på planet. Varje huvudväg är ungefär 1,4 km, med sex
+sig fram som stigar och avsatser längs klippor och över raviner, och varje planet har
+en egen stor idé: en stad av porslin, ett uttorkat hav, en storm som frös. Varje huvudväg är ungefär 1,4 km, med sex
 kontrollpunkter och 90 till 165 lådor. Testboten spelar en planet från skeppet till portalen på
 2,5 till 3,5 minuter, utan att slå sönder lådor och utan sidostigar. En människa som också slår
 sönder lådorna behöver längre tid.
@@ -48,23 +48,23 @@ en handkontroll, så klicka eller tryck en gång för att få ljud.
 
 | | Planet | Miljö | Nytt |
 |---|---|---|---|
-| 1 | Vindhem | Gröna dalar med ljusa klippor, stenbyar med kupoler och hängbroar | Hopp, lådor, dubbelhopp, glidning, en rörlig platta |
-| 2 | Sandara | Ljus öken med vita klippor, tältsegel och hyddor | Räls och studsplattor |
-| 3 | Mossmyr | Ett mörkt, regnigt träsk med hängande mossa | Plattor i rad, en snurrande skiva, zip-ringar |
-| 4 | Frostheim | Blå snö, skifferklippor och norrsken | Ringar och snurrande isskivor |
-| 5 | Aurelia | En stad av sten, mässing och hängande trädgårdar, i dagsljus | Gångbroar med räcken, hissar, långa räls mellan tornen |
-| 6 | Glödverket | Ett gjuteri i en ockragul öken med lava | Snabba plattor och explosiva lådor |
-| 7 | Korallrev | En turkos lagun med klippor och hotelltorn | Långa svingar och flottar |
-| 8 | Kristallgrottan | Glödande kristaller i en lila natt | Två snurrande skivor i rad |
-| 9 | Neonia | En jättestad av stål och glas i ljusblått dis | Svävande plattor, långa räls och ringar mellan skyskraporna |
-| 10 | Stjärnstationen | En rymdstation på en brun asteroid | Låg gravitation, allt på en gång |
+| 1 | Vindhem | En blåsig guldäng med husstora maskrosor, vindsnurror och båtar som blivit hem | Hopp, lådor, dubbelhopp, glidning, en rörlig platta |
+| 2 | Sandara | Ett hav som torkat ut, med korallträd, jätteskelett och snäckhus | Räls och studsplattor |
+| 3 | Mossmyr | Ett nattligt träsk där växterna är lyktor och folk bor i kittlar | Plattor i rad, en snurrande skiva, zip-ringar |
+| 4 | Frostheim | En storm som frös mitt i en våg, i rosa morgonljus | Ringar och snurrande isskivor |
+| 5 | Aurelia | En stad av porslin, målad i kobolt och lagad med guld | Gångbroar med räcken, hissar, långa räls mellan tornen |
+| 6 | Glödverket | En smedja av jättekugghjul, basaltpelare och rinnande metall | Snabba plattor och explosiva lådor |
+| 7 | Korallrev | Ett rev ovanför ytan, där maneter och fiskstim simmar i luften | Långa svingar och flottar |
+| 8 | Kristallgrottan | Insidan av en jättesten, fodrad med honungsgula kristaller | Två snurrande skivor i rad |
+| 9 | Neonia | En stad av radiorör, högtalare och skivspelare som rör sig i takt | Svävande plattor, långa räls och ringar mellan husen |
+| 10 | Stjärnstationen | Ett planetarium på en asteroid, med planeter på mässingsarmar | Låg gravitation, allt på en gång |
 
 Lådor: **trä** går sönder direkt, **metall** tål två slag, **röda** smäller efter en stund och tar
 med sig lådorna runt omkring, och **guld** ger guldmuttrar.
 
 ## Hur det är byggt
 
-Allt är kod: figurerna, lådorna, öarna, husen, träden, himlen och ljuden. Spelet har inga bild-
+Allt är kod: figurerna, rörelserna, lådorna, husen, växterna, himlen och ljuden. Spelet har inga bild-
 eller modellfiler. Det använder [three.js](https://threejs.org) (r170, MIT-licens, i `js/`) för 3D,
 med glöd, färgjustering och vinjett ovanpå. I pausmenyn kan grafiken ställas på låg, som är
 förvalt på mobiler.
@@ -73,8 +73,11 @@ förvalt på mobiler.
 |---|---|
 | `js/levels.js` | De tio planeterna: färger, ljus, natur och ett kort manus för varje bana |
 | `js/builder.js` | Lägger ut en bana från manuset och kontrollerar att varje hopp går att klara |
-| `js/city.js` | Städerna i två stilar, sten och stål: torn, takterrasser, broar, grav-tåg och filer av flygande bilar |
-| `js/kit.js` | Växter, klippor och hus i varje planets stil: stenhus med kupoler, hyddor, träd med mossa, hotelltorn |
+| `js/city.js`, `js/citystyles.js` | Städerna: var tornen, broarna, tågen och bilarna finns, och hur de ser ut i porslin och i radiodelar |
+| `js/wonders.js` | Varje planets egna saker: maskrosor, snäckhus, kittlar, isvågor, kugghjul, maneter, planetarier |
+| `js/grand.js` | De stora verken och portarna längs vägen |
+| `js/nilo.js`, `js/sculpt.js` | Nilo: figuren, pälsen och alla rörelser |
+| `js/kit.js` | Klippor, buskar, gräs och lyktor som flera planeter delar |
 | `js/cards.js` | Målade växter på plana ytor: klängväxter, mossa, blad och gräs |
 | `js/atmos.js` | Luften och himlen: dis som ligger lågt, moln, planeter och berg runt kanten |
 | `js/detail.js` | Ytmönster: gräs, sand, snö, mossa, sten, plåt och plattor, ritade när spelet startar |
@@ -83,7 +86,7 @@ förvalt på mobiler.
 | `js/generator.js` | Gör banan lång: lägger till tre akter av delar som planeten har, och styr runt det som redan är byggt |
 | `js/player.js` | Hur Nilo rör sig: spring, hopp, glidning, slag, räls och ringar |
 | `js/world.js` | Kollision mot marken, väggar och plattor som rör sig |
-| `js/models.js` | Nilo, Dot, skeppet, lådor, muttrar, stjärnkuggen, kontrollpunkter och portalen |
+| `js/models.js` | Dot, skeppet, lådor, muttrar, stjärnkuggen, kontrollpunkter och portalen |
 | `js/props.js` | Natur och byggnader: öar, träd, svampar, kristaller, kupolhus, utposter, master med mera |
 | `js/main.js` | Menyer, kameran, lådor och muttrar, och själva spelloopen |
 | `js/input.js`, `js/audio.js` | Kontroller och ljud |

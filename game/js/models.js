@@ -35,280 +35,71 @@ const G = {
   torus: (r, t, s = 24, a = Math.PI * 2) => new THREE.TorusGeometry(r, t, 10, s, a),
 };
 
-// Nilo: a cheerful axolotl mechanic with frilly gills, goggles, an orange flight suit and a gear hammer.
-export function makeHero() {
-  const M = {
-    skin: std(0xf7a9c4, { roughness: 0.5 }),
-    skinLight: std(0xffd2e0, { roughness: 0.5 }),
-    gill: std(0xe8457f, { roughness: 0.45 }),
-    gillTip: std(0xff86b0, { roughness: 0.45, emissive: 0x4a0a20 }),
-    suit: std(0xff8a2a, { roughness: 0.55 }),
-    suitDark: std(0xd9611a, { roughness: 0.6 }),
-    teal: std(0x1fb5a8, { roughness: 0.45 }),
-    tealDark: std(0x157d76, { roughness: 0.5 }),
-    belt: std(0x5a3a22, { roughness: 0.7 }),
-    brass: std(0xe2b041, { roughness: 0.3, metalness: 0.8 }),
-    steel: std(0xb9c6d2, { roughness: 0.25, metalness: 0.85 }),
-    white: std(0xffffff, { roughness: 0.15 }),
-    pupil: std(0x15121e, { roughness: 0.1 }),
-    lens: std(0x7ee8ff, { roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.75, emissive: 0x0a3a44 }),
-    sole: std(0xf1e6d0, { roughness: 0.8 }),
-    blush: std(0xff6f9a, { roughness: 0.6, transparent: true, opacity: 0.55 }),
-  };
-  const root = new THREE.Group();
-  const body = group(root, [0, 0.78, 0]);
-
-  // Torso
-  const torso = group(body, [0, 0, 0]);
-  part(G.cap(0.27, 0.3), M.suit, [0, 0.3, 0], [0, 0, 0], [1, 1, 0.85], torso);
-  part(G.cyl(0.29, 0.3, 0.14), M.suitDark, [0, 0.05, 0], [0, 0, 0], [1, 1, 0.85], torso);
-  part(G.torus(0.27, 0.045), M.belt, [0, 0.07, 0], [Math.PI / 2, 0, 0], [1, 0.86, 1], torso);
-  part(new THREE.BoxGeometry(0.12, 0.09, 0.04), M.brass, [0, 0.07, 0.24], [0, 0, 0], 1, torso);
-  part(new THREE.BoxGeometry(0.1, 0.1, 0.08), M.belt, [0.2, 0.04, 0.14], [0, 0.5, 0], 1, torso);
-  part(new THREE.BoxGeometry(0.1, 0.1, 0.08), M.belt, [-0.2, 0.04, 0.14], [0, -0.5, 0], 1, torso);
-  // chest gear emblem
-  const emblem = group(torso, [0.09, 0.38, 0.22]);
-  part(G.cyl(0.07, 0.07, 0.03, 10), M.brass, [0, 0, 0], [Math.PI / 2, 0, 0], 1, emblem);
-  part(G.cyl(0.03, 0.03, 0.035, 10), M.suitDark, [0, 0, 0.002], [Math.PI / 2, 0, 0], 1, emblem);
-  // zipper stripe and collar
-  part(new THREE.BoxGeometry(0.03, 0.34, 0.02), M.teal, [-0.05, 0.32, 0.225], [0.12, 0, 0], 1, torso);
-  part(G.torus(0.17, 0.05), M.teal, [0, 0.56, 0], [Math.PI / 2, 0, 0], 1, torso);
-  // backpack with a little antenna
-  part(new THREE.BoxGeometry(0.34, 0.36, 0.16), M.tealDark, [0, 0.33, -0.25], [0, 0, 0], 1, torso);
-  part(new THREE.BoxGeometry(0.26, 0.08, 0.04), M.brass, [0, 0.43, -0.34], [0, 0, 0], 1, torso);
-  part(G.cyl(0.012, 0.012, 0.3), M.steel, [0.12, 0.62, -0.27], [0, 0, 0.1], 1, torso);
-  part(G.sphereLo, std(0xff4d6d, { emissive: 0xff2040 }), [0.135, 0.78, -0.27], [0, 0, 0], 0.03, torso);
-
-  // Head
-  const head = group(body, [0, 0.66, 0.02]);
-  const skull = part(G.sphere, M.skin, [0, 0.2, 0], [0, 0, 0], [0.4, 0.34, 0.36], head);
-  part(G.sphere, M.skinLight, [0, 0.1, 0.17], [0, 0, 0], [0.3, 0.2, 0.22], head);
-  // eyes
-  const eyes = [];
-  for (const s of [-1, 1]) {
-    const eye = group(head, [0.15 * s, 0.24, 0.27]);
-    part(G.sphere, M.white, [0, 0, 0], [0, 0, 0], [0.1, 0.11, 0.07], eye);
-    part(G.sphere, M.pupil, [0.005 * s, -0.005, 0.045], [0, 0, 0], [0.062, 0.072, 0.04], eye);
-    part(G.sphereLo, M.white, [0.02 * s + 0.01, 0.025, 0.075], [0, 0, 0], 0.018, eye);
-    eye.rotation.y = 0.18 * s;
-    eyes.push(eye);
-    part(G.sphereLo, M.blush, [0.25 * s, 0.1, 0.24], [0, 0.6 * s, 0], [0.06, 0.035, 0.02], head);
-  }
-  // smile
-  part(G.torus(0.07, 0.014, 16, Math.PI), M.pupil, [0, 0.1, 0.355], [0, 0, Math.PI], [1, 0.8, 1], head);
-  // gills: three frilly stalks each side
-  const gills = [];
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      const g = group(head, [0.34 * s, 0.3 - i * 0.1, -0.04]);
-      g.rotation.set(0, 0, s * (-0.5 + i * 0.5) - s * 0.9);
-      const stalk = group(g, [0, 0, 0]);
-      part(G.cap(0.035, 0.18), M.gill, [0, 0.12, 0], [0, 0, 0], 1, stalk);
-      for (let k = 0; k < 4; k++) part(G.sphereLo, M.gillTip, [0.03 * (k % 2 ? 1 : -1), 0.06 + k * 0.05, 0.01], [0, 0, 0], 0.035, stalk);
-      gills.push({ g, base: g.rotation.z, s, i });
-    }
-  }
-  // goggles on the forehead
-  part(G.torus(0.36, 0.025, 32), M.belt, [0, 0.34, -0.02], [Math.PI / 2 - 0.35, 0, 0], [1.05, 1, 1], head);
-  for (const s of [-1, 1]) {
-    const gog = group(head, [0.11 * s, 0.43, 0.22]);
-    gog.rotation.set(-0.75, 0.15 * s, 0);
-    part(G.torus(0.075, 0.025), M.brass, [0, 0, 0], [0, 0, 0], 1, gog);
-    part(G.cyl(0.07, 0.07, 0.02, 20), M.lens, [0, 0, 0], [Math.PI / 2, 0, 0], 1, gog);
-  }
-
-  // Arms
-  const arms = [];
-  for (const s of [-1, 1]) {
-    const sh = group(body, [0.31 * s, 0.5, 0]);
-    part(G.sphereLo, M.teal, [0.02 * s, 0.02, 0], [0, 0, 0], [0.12, 0.09, 0.12], sh);
-    part(new THREE.BoxGeometry(0.02, 0.2, 0.02), M.white, [0.075 * s, -0.13, 0], [0, 0, 0], 1, sh);
-    part(G.cap(0.07, 0.16), M.suit, [0, -0.13, 0], [0, 0, 0], 1, sh);
-    const el = group(sh, [0, -0.26, 0]);
-    part(G.cap(0.065, 0.12), M.suitDark, [0, -0.08, 0], [0, 0, 0], 1, el);
-    part(G.torus(0.065, 0.025), M.teal, [0, -0.17, 0], [Math.PI / 2, 0, 0], 1, el);
-    const hand = group(el, [0, -0.23, 0]);
-    part(G.sphereLo, M.teal, [0, 0, 0], [0, 0, 0], [0.085, 0.08, 0.085], hand);
-    part(G.cap(0.03, 0.05), M.teal, [-0.05 * s, 0.01, 0.05], [0.6, 0, 0.6 * s], 1, hand);
-    arms.push({ sh, el, hand, s });
-  }
-  // Gear hammer in the right hand
-  const hammer = group(arms[1].hand, [0, -0.02, 0.02]);
-  hammer.rotation.set(2.35, 0, -0.15);
-  part(G.cyl(0.025, 0.03, 0.62, 10), M.belt, [0, 0.22, 0], [0, 0, 0], 1, hammer);
-  part(G.cyl(0.04, 0.04, 0.08, 10), M.teal, [0, -0.06, 0], [0, 0, 0], 1, hammer);
-  const hh = group(hammer, [0, 0.55, 0]);
-  part(G.cyl(0.11, 0.11, 0.32, 16), M.steel, [0, 0, 0], [0, 0, Math.PI / 2], 1, hh);
-  for (const x of [-0.17, 0.17]) {
-    const gear = group(hh, [x, 0, 0]);
-    part(G.cyl(0.13, 0.13, 0.04, 16), M.brass, [0, 0, 0], [0, 0, Math.PI / 2], 1, gear);
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      part(new THREE.BoxGeometry(0.04, 0.05, 0.05), M.brass, [0, Math.cos(a) * 0.15, Math.sin(a) * 0.15], [a, 0, 0], 1, gear);
-    }
-  }
-  part(G.torus(0.112, 0.02), M.teal, [0, 0, 0], [0, Math.PI / 2, 0], 1, hh);
-
-  // Legs
-  const legs = [];
-  for (const s of [-1, 1]) {
-    const hip = group(body, [0.13 * s, 0.0, 0]);
-    part(G.cap(0.09, 0.16), M.suit, [0, -0.15, 0], [0, 0, 0], 1, hip);
-    const knee = group(hip, [0, -0.32, 0]);
-    part(G.sphereLo, M.teal, [0, 0, 0.05], [0, 0, 0], [0.085, 0.07, 0.06], knee);
-    part(G.cap(0.08, 0.12), M.suitDark, [0, -0.1, 0], [0, 0, 0], 1, knee);
-    const foot = group(knee, [0, -0.28, 0.02]);
-    part(new THREE.CapsuleGeometry(0.1, 0.14, 4, 10), M.teal, [0, 0.03, 0.05], [Math.PI / 2, 0, 0], [1, 1, 0.8], foot);
-    part(new THREE.BoxGeometry(0.2, 0.05, 0.32), M.sole, [0, -0.04, 0.05], [0, 0, 0], 1, foot);
-    part(G.torus(0.09, 0.025), M.tealDark, [0, 0.12, 0], [Math.PI / 2, 0, 0], 1, foot);
-    legs.push({ hip, knee, foot, s });
-  }
-
-  // Tail with a fin
-  const tail = [];
-  let parent = group(body, [0, 0.1, -0.22]);
-  for (let i = 0; i < 4; i++) {
-    const seg = group(parent, i ? [0, 0, -0.16] : [0, 0, 0]);
-    const r = 0.11 - i * 0.022;
-    part(G.sphere, M.skin, [0, 0, -0.06], [0, 0, 0], [r, r * 1.1, 0.12], seg);
-    part(G.sphere, M.skinLight, [0, r * 0.9, -0.06], [0, 0, 0], [0.02, r * 0.8, 0.12], seg);
-    tail.push(seg); parent = seg;
-  }
-
-  const rig = { root, body, torso, head, eyes, gills, arms, legs, tail, hammer, skull, t: 0, blink: 2, runPhase: 0 };
-  root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return rig;
-}
-
-// Pose the hero for this frame.
-export function animateHero(rig, p, dt) {
-  rig.t += dt;
-  const t = rig.t;
-  const speed = Math.hypot(p.vel.x, p.vel.z);
-  const run = p.grounded ? Math.min(1, speed / 9) : 0;
-  rig.runPhase += dt * (5 + speed * 1.15) * (p.grounded ? 1 : 0.3);
-  const ph = rig.runPhase;
-  const k = 1 - Math.exp(-dt * 18);
-  const set = (obj, x, y, z) => { obj.rotation.x = lerp(obj.rotation.x, x, k); obj.rotation.y = lerp(obj.rotation.y, y, k); obj.rotation.z = lerp(obj.rotation.z, z, k); };
-
-  let bodyY = 0.78, bodyX = 0, bodyZ = 0;
-  let L = [0, 0], K = [0, 0], A = [[0, 0, 0.1], [0, 0, -0.1]], E = [0, 0];
-  let headX = 0, tailAmp = 0.25;
-
-  if (p.state === 'rail') {
-    bodyY = 0.66; bodyX = 0.15;
-    L = [-0.5, 0.5]; K = [0.8, 0.8];
-    A = [[0, 0, 1.2], [0, 0, -1.2]]; E = [-0.3, -0.3];
-    bodyZ = Math.sin(t * 6) * 0.08;
-  } else if (p.state === 'zip') {
-    bodyX = -0.2; L = [0.3, -0.2]; K = [0.6, 0.3];
-    A = [[-2.8, 0, 0.2], [0.3, 0, -0.4]]; E = [-0.2, -0.6];
-  } else if (p.state === 'slam') {
-    bodyX = 0.5; L = [-0.9, -0.9]; K = [1.4, 1.4];
-    A = [[-2.6, 0, 0.3], [-2.6, 0, -0.3]]; E = [0, 0];
-  } else if (!p.grounded) {
-    if (p.gliding) {
-      bodyY = 0.74; L = [0.2, -0.1]; K = [0.5, 0.3];
-      A = [[-2.9, 0, 0.25], [-0.2, 0, -0.5]]; E = [-0.3, -0.5];
-      bodyZ = Math.sin(t * 3) * 0.06;
-    } else {
-      const up = p.vel.y > 0;
-      L = up ? [-0.9, 0.3] : [-0.4, 0.2]; K = up ? [1.3, 0.4] : [0.7, 0.6];
-      A = [[-1.2, 0, 0.5], [0.4, 0, -0.6]]; E = [-0.6, -0.8];
-    }
-  } else if (run > 0.05) {
-    const sw = Math.sin(ph);
-    L = [sw * 0.95 * run, -sw * 0.95 * run];
-    K = [Math.max(0, -Math.cos(ph)) * 1.3 * run + 0.15, Math.max(0, Math.cos(ph)) * 1.3 * run + 0.15];
-    A = [[-sw * 0.9 * run, 0, 0.15], [sw * 0.9 * run, 0, -0.15]]; E = [-0.6 * run - 0.2, -0.6 * run - 0.2];
-    bodyY = 0.78 + Math.abs(Math.cos(ph)) * 0.07 * run - 0.02;
-    bodyX = 0.18 * run; bodyZ = Math.sin(ph) * 0.05 * run;
-    tailAmp = 0.4;
-  } else {
-    bodyY = 0.78 + Math.sin(t * 2) * 0.012;
-    A = [[0.05, 0, 0.12 + Math.sin(t * 2) * 0.03], [0.1, 0, -0.18]]; E = [-0.15, -0.4];
-    headX = Math.sin(t * 0.7) * 0.05;
-  }
-
-  // Swinging the hammer overrides the right arm.
-  if (p.attackT > 0) {
-    const a = 1 - p.attackT / 0.32;
-    const c = p.combo || 1;
-    if (c === 1) A[1] = [-1.8 + a * 3.2, 0, -0.4 - a * 0.4];
-    else if (c === 2) A[1] = [-0.6, -1.4 + a * 2.8, -1.4];
-    else A[1] = [-3.0 + a * 4.0, 0, -0.1];
-    E[1] = -0.3;
-    bodyX += 0.15;
-  }
-
-  rig.body.position.y = lerp(rig.body.position.y, bodyY, k);
-  set(rig.body, bodyX, 0, bodyZ);
-  if (p.flipT > 0) rig.body.rotation.x = bodyX + (1 - p.flipT / 0.45) * Math.PI * 2;
-  for (let i = 0; i < 2; i++) {
-    set(rig.legs[i].hip, -L[i], 0, 0);
-    set(rig.legs[i].knee, K[i], 0, 0);
-    set(rig.legs[i].foot, -K[i] * 0.4 + L[i] * 0.3, 0, 0);
-    set(rig.arms[i].sh, A[i][0], A[i][1], A[i][2]);
-    set(rig.arms[i].el, E[i], 0, 0);
-  }
-  set(rig.head, headX - bodyX * 0.5, 0, 0);
-  rig.tail.forEach((seg, i) => { seg.rotation.y = Math.sin(t * 3 + i * 0.7) * tailAmp * (0.5 + i * 0.25); seg.rotation.x = -0.1 - (p.grounded ? 0 : 0.2); });
-  rig.gills.forEach((g) => { g.g.rotation.z = g.base + Math.sin(t * 4 + g.i) * 0.08 * g.s + (p.grounded ? 0 : g.s * 0.25); });
-  rig.blink -= dt;
-  const eyeY = rig.blink < 0.12 ? 0.1 : 1;
-  if (rig.blink < 0) rig.blink = 2 + Math.random() * 3;
-  rig.eyes.forEach((e) => { e.scale.y = eyeY; });
-}
-
-// Dot: a small floating robot with one big lens eye. Holds Nilo's hand when gliding.
+// Dot: a little lantern robot with an umbrella for a hat. The umbrella is folded most of the time,
+// and opens when Nilo hangs on to the handle and glides.
 export function makeDot() {
-  const root = new THREE.Group();
-  const shell = std(0xf4f7fb, { roughness: 0.3 });
-  const teal = std(0x22c4b4, { roughness: 0.35 });
-  const dark = std(0x1c2433, { roughness: 0.2, metalness: 0.4 });
-  const glow = new THREE.MeshBasicMaterial({ color: 0x7ffcff });
-  const orange = std(0xff8a2a, { roughness: 0.4 });
-  const body = group(root);
-  part(G.sphere, shell, [0, 0, 0], [0, 0, 0], [0.22, 0.2, 0.22], body);
-  part(G.torus(0.215, 0.03, 32), teal, [0, -0.02, 0], [Math.PI / 2, 0, 0], 1, body);
-  part(G.sphere, dark, [0, 0.02, 0.15], [0, 0, 0], [0.12, 0.12, 0.08], body);
-  const iris = part(G.sphereLo, glow, [0, 0.02, 0.215], [0, 0, 0], [0.06, 0.06, 0.02], body);
-  part(G.sphereLo, dark, [0, 0.02, 0.232], [0, 0, 0], [0.025, 0.025, 0.01], body);
-  part(G.torus(0.115, 0.018), orange, [0, 0.02, 0.17], [0, 0, 0], 1, body);
-  part(G.cyl(0.01, 0.01, 0.16, 6), dark, [0, 0.26, 0], [0, 0, 0], 1, body);
-  const tip = part(G.sphereLo, new THREE.MeshBasicMaterial({ color: 0xffd23c }), [0, 0.35, 0], [0, 0, 0], 0.035, body);
-  for (const s of [-1, 1]) {
-    const th = group(body, [0.22 * s, -0.04, -0.02]);
-    part(G.cyl(0.05, 0.06, 0.12, 12), teal, [0, 0, 0], [0, 0, Math.PI / 2], 1, th);
-    part(G.cyl(0.035, 0.035, 0.02, 12), glow, [0.065 * s, 0, 0], [0, 0, Math.PI / 2], 1, th);
+  const root = new THREE.Group(), body = group(root);
+  const shell = std(0xf6ead2, { roughness: 0.35 }), petrol = std(0x1f5e68, { roughness: 0.4, metalness: 0.2 }), brass = std(0xe8b54a, { roughness: 0.28, metalness: 0.85 }), dark = std(0x14202a, { roughness: 0.12, metalness: 0.3 });
+  const glow = new THREE.MeshBasicMaterial({ color: 0xffd98a }), eye = new THREE.MeshBasicMaterial({ color: 0x9ffcf0 });
+  // a pear-shaped body, turned on a lathe
+  const pts = [[0, -0.23], [0.07, -0.225], [0.1, -0.2], [0.17, -0.13], [0.205, -0.04], [0.2, 0.05], [0.165, 0.13], [0.11, 0.18], [0.0, 0.19]].map(([x, y]) => new THREE.Vector2(x, y));
+  part(new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(28), 28), shell, [0, 0, 0], [0, 0, 0], 1, body);
+  part(G.torus(0.2, 0.018, 32), brass, [0, 0.055, 0], [Math.PI / 2, 0, 0], 1, body);
+  part(G.torus(0.178, 0.02, 32), petrol, [0, -0.125, 0], [Math.PI / 2, 0, 0], 1, body);
+  part(G.cyl(0.075, 0.06, 0.05, 18), petrol, [0, -0.24, 0], [0, 0, 0], 1, body);
+  const jet = part(G.sphereLo, glow, [0, -0.265, 0], [0, 0, 0], [0.05, 0.035, 0.05], body);
+  // one big round eye with a lid
+  part(G.sphere, dark, [0, -0.02, 0.135], [0, 0, 0], [0.125, 0.118, 0.085], body);
+  part(G.torus(0.12, 0.017, 28), brass, [0, -0.02, 0.15], [0, 0, 0], 1, body);
+  const iris = part(G.torus(0.045, 0.017, 22), eye, [0, -0.02, 0.215], [0, 0, 0], [1, 1, 0.5], body);
+  part(G.sphereLo, new THREE.MeshBasicMaterial({ color: 0xffffff }), [-0.04, 0.035, 0.208], [0, 0, 0], [0.02, 0.026, 0.01], body);
+  const lid = part(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), petrol, [0, -0.02, 0.135], [-0.5, 0, 0], [0.133, 0.126, 0.095], body);
+  // stubby arms with mitts
+  const arms = [-1, 1].map((s) => { const a = group(body, [0.195 * s, -0.05, 0.02]); part(G.cap(0.021, 0.08), petrol, [0.03 * s, -0.05, 0], [0, 0, 0.5 * s], 1, a); part(G.sphereLo, shell, [0.06 * s, -0.115, 0.01], [0, 0, 0], [0.042, 0.047, 0.042], a); return a; });
+  // the umbrella: eight panels in two colours with a scalloped edge
+  const top = group(body, [0, 0.16, 0]), R = 14, n = 8 * 4, pos = [], col = [], idx = [], c1 = new THREE.Color(0xf2735a), c2 = new THREE.Color(0xf6ead2);
+  for (let k = 0; k < 8; k++) for (let r = 0; r <= R; r++) for (let i = 0; i <= 4; i++) {
+    const a = ((k * 4 + i) / n) * Math.PI * 2, t = r / R, sag = Math.sin((i / 4) * Math.PI), rr = Math.sin(t * 1.5) * (1 - sag * 0.05 * t), c = k % 2 ? c2 : c1;
+    pos.push(Math.cos(a) * rr, Math.cos(t * 1.5) - sag * t * t * 0.1 * -1, Math.sin(a) * rr); col.push(c.r, c.g, c.b);
+    if (r < R && i < 4) { const o = k * (R + 1) * 5 + r * 5 + i; idx.push(o, o + 1, o + 5, o + 1, o + 6, o + 5); }
   }
-  const jet = part(new THREE.ConeGeometry(0.06, 0.25, 10), new THREE.MeshBasicMaterial({ color: 0x7ffcff, transparent: true, opacity: 0.5 }), [0, -0.3, 0], [Math.PI, 0, 0], 1, body);
-  // Propeller for gliding
-  const prop = group(body, [0, 0.3, 0]);
-  for (let i = 0; i < 3; i++) part(new THREE.BoxGeometry(0.5, 0.012, 0.07), orange, [0, 0, 0], [0, (i * Math.PI * 2) / 3, 0.08], 1, prop);
-  prop.scale.setScalar(0.01);
-  return { root, body, iris, tip, jet, prop, t: 0, pos: new THREE.Vector3(), look: 0 };
+  const ug = new THREE.BufferGeometry(); ug.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ug.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); ug.setIndex(idx); ug.computeVertexNormals();
+  const canopy = part(ug, rim(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.7 }), 0xfff4e8, 0.3), [0, 0, 0], [0, 0, 0], 1, top);
+  for (let k = 0; k < 8; k++) { const rib = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 4, 10, 1.5), brass); rib.rotation.set(0, (k / 8) * Math.PI * 2, 0); const h = group(canopy); h.rotation.y = -(k / 8) * Math.PI * 2; rib.rotation.set(0, 0, 0.07); h.add(rib); }
+  const knob = part(G.sphereLo, brass, [0, 0.3, 0], [0, 0, 0], 0.03, top), tip = part(G.sphereLo, glow, [0, 0.36, 0], [0, 0, 0], 0.024, top);
+  // the handle Nilo holds
+  const handle = group(body, [0, -0.25, 0]);
+  part(G.cyl(0.014, 0.014, 1, 8), brass, [0, -0.5, 0], [0, 0, 0], 1, handle);
+  const grip = part(G.cap(0.026, 0.2), petrol, [0, -1, 0], [0, 0, Math.PI / 2], 1, body);
+  return { root, body, iris, lid, arms, canopy, knob, tip, jet, handle, grip, t: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), open: 0, openV: 0, blink: 2 };
 }
 
-export function animateDot(dot, hero, p, dt, cameraPos) {
+const _hand = new THREE.Vector3();
+export function animateDot(dot, hero, p, dt) {
   dot.t += dt;
-  const t = dot.t;
-  const gl = p.gliding || p.state === 'zip';
-  const side = new THREE.Vector3(-Math.cos(p.yaw), 0, Math.sin(p.yaw));
-  const target = gl
-    ? p.pos.clone().add(new THREE.Vector3(0, 2.35, 0))
-    : p.pos.clone().addScaledVector(side, 0.75).add(new THREE.Vector3(Math.sin(p.yaw) * -0.25, 1.65 + Math.sin(t * 2.2) * 0.08, Math.cos(p.yaw) * -0.25));
+  const t = dot.t, gl = p.gliding || p.state === 'zip';
+  const side = new THREE.Vector3(-Math.cos(p.yaw), 0, Math.sin(p.yaw)), target = p.pos.clone();
+  hero.arms[0].hand.getWorldPosition(_hand);
+  if (p.gliding) target.copy(_hand).add(new THREE.Vector3(0, 0.62, 0)); // right above the hand that holds on
+  else target.addScaledVector(side, 0.85).add(new THREE.Vector3(Math.sin(p.yaw) * -0.35, 1.55 + Math.sin(t * 2.2) * 0.09, Math.cos(p.yaw) * -0.35));
   if (dot.pos.lengthSq() === 0 || dot.pos.distanceTo(target) > 12) dot.pos.copy(target);
-  dot.pos.lerp(target, 1 - Math.exp(-dt * (gl ? 20 : 7)));
-  dot.root.position.copy(dot.pos);
-  dot.root.rotation.y = p.yaw;
-  dot.body.rotation.z = Math.sin(t * 1.7) * 0.12;
-  dot.body.rotation.x = -Math.min(0.5, Math.hypot(p.vel.x, p.vel.z) * 0.04);
-  const ps = gl ? 1 : 0.01;
-  dot.prop.scale.setScalar(lerp(dot.prop.scale.x, ps, 1 - Math.exp(-dt * 12)));
-  dot.prop.rotation.y += dt * 30;
-  dot.tip.visible = Math.sin(t * 5) > -0.3;
-  dot.jet.scale.y = 0.7 + Math.sin(t * 30) * 0.2;
+  const before = dot.pos.clone();
+  dot.pos.lerp(target, 1 - Math.exp(-dt * (p.gliding ? 28 : 7))); if (p.gliding && dot.open > 0.5) dot.pos.lerp(target, 0.6);
+  if (dt > 0) dot.vel.lerp(dot.pos.clone().sub(before).divideScalar(dt), 1 - Math.exp(-dt * 8));
+  dot.root.position.copy(dot.pos); dot.root.rotation.y = p.yaw;
+  // open with a snap that overshoots
+  const h = Math.min(dt, 0.033); dot.openV += (((p.gliding ? 1 : 0) - dot.open) * 260 - dot.openV * 17) * h; dot.open += dot.openV * h;
+  const o = Math.max(0, dot.open), r = lerp(0.225, 0.95, o);
+  dot.canopy.scale.set(r, lerp(0.25, 0.34, Math.min(1, o)) + Math.sin(t * 13) * 0.012 * o, r); dot.canopy.position.y = lerp(-0.06, 0.02, o); dot.canopy.rotation.y = o * 2.2 + t * 0.5 * o;
+  dot.knob.position.y = dot.canopy.position.y + dot.canopy.scale.y + 0.01; dot.tip.position.y = dot.knob.position.y + 0.05;
+  const len = Math.max(0.02, 0.32 * Math.min(1.1, o)); dot.handle.scale.y = len; dot.grip.position.y = -0.25 - len; dot.handle.visible = dot.grip.visible = o > 0.05;
+  const fw = dot.vel.x * Math.sin(p.yaw) + dot.vel.z * Math.cos(p.yaw), sd = dot.vel.x * side.x + dot.vel.z * side.z;
+  dot.body.rotation.set(Math.max(-0.5, Math.min(0.5, fw * 0.045 * (gl ? 0.5 : 1))), 0, Math.max(-0.5, Math.min(0.5, sd * 0.06)) + Math.sin(t * 1.7) * 0.08);
+  dot.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.z = s * (0.25 + Math.sin(t * 3 + i) * 0.15 + o * 1.7 + (p.attackT > 0 ? 1.4 : 0)); });
+  dot.blink -= dt; if (dot.blink < 0) dot.blink = 2 + Math.random() * 3;
+  dot.lid.rotation.x = dot.blink < 0.13 ? 0.9 : -0.55 - o * 0.3 - (p.vel.y < -12 ? 0.4 : 0);
+  dot.iris.scale.setScalar(1 + (p.vel.y < -12 ? 0.35 : 0) + Math.sin(t * 2) * 0.04);
+  dot.jet.scale.y = 0.03 + Math.abs(Math.sin(t * 9)) * 0.025; dot.tip.visible = Math.sin(t * 5) > -0.3;
 }
 
 // The hero's ship, standing on the landing pad at the start of each planet.

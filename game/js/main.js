@@ -4,7 +4,10 @@ import { LEVELS } from './levels.js';
 import { Builder } from './builder.js';
 import { extendLevel } from './generator.js';
 import { Player, P } from './player.js';
-import { makeHero, animateHero, makeDot, animateDot, makeCrateMesh, makeNut } from './models.js';
+import { makeDot, animateDot, makeCrateMesh, makeNut } from './models.js';
+import { makeHero, animateHero } from './nilo.js';
+import { setFurLayers } from './sculpt.js';
+import { focus, focusRes } from './batch.js';
 import { makeTextures } from './textures.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
@@ -98,14 +101,14 @@ blob.rotation.x = -Math.PI / 2;
 const tether = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x7ff4ff }));
 
 const PARTICLES = {
-  vindhem: { color: 0xffffff, size: 0.12, count: 160, drift: [0.4, -0.2, 0.2], kind: 'petal' },
+  vindhem: { color: 0xfff4e0, size: 0.16, count: 160, drift: [0.4, -0.2, 0.2], kind: 'petal' },
   sandara: { color: 0xffe0b0, size: 0.08, count: 200, drift: [2, 0, 0.5], kind: 'dust' },
-  mossmyr: { color: 0xd8ff6a, size: 0.18, count: 140, drift: [0, 0.2, 0], kind: 'firefly' },
+  mossmyr: { color: 0xffc870, size: 0.18, count: 140, drift: [0, 0.2, 0], kind: 'firefly' },
   frostheim: { color: 0xffffff, size: 0.14, count: 500, drift: [0.4, -2.2, 0.2], kind: 'snow' },
   aurelia: { color: 0xf4f0d8, size: 0.07, count: 90, drift: [0.4, 0.1, 0.1], kind: 'dust' },
   glodverket: { color: 0xff9a3a, size: 0.14, count: 260, drift: [0, 2.0, 0], kind: 'ember' },
-  korallrev: { color: 0xffffff, size: 0.1, count: 90, drift: [0.8, 0.2, 0], kind: 'dust' },
-  kristall: { color: 0xd8a8ff, size: 0.16, count: 240, drift: [0, 0.5, 0], kind: 'firefly' },
+  korallrev: { color: 0xffffff, size: 0.13, count: 160, drift: [0.1, 1.2, 0], kind: 'dust' },
+  kristall: { color: 0xffd080, size: 0.16, count: 240, drift: [0, 0.5, 0], kind: 'firefly' },
   neonia: { color: 0xffffff, size: 0.07, count: 90, drift: [0.5, 0.1, 0], kind: 'dust' },
   station: { color: 0xbfe8ff, size: 0.08, count: 200, drift: [0, 0.1, 0], kind: 'dust' },
 };
@@ -206,6 +209,7 @@ function loadLevel(i) {
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.07;
   scene.add(sun); scene.add(sun.target);
 
+  setFurLayers(progress.settings.quality === 'high' ? 10 : 5);
   const b = new Builder(scene, L, tex, L.seed, progress.settings.quality);
   L.script(b);
   extendLevel(b, L);
@@ -266,7 +270,7 @@ function loadLevel(i) {
   G = {
     i, L, scene, sky, sun, hemi, world, out, crates, nuts, loose: [], debris: [], sparks: [], spinning, particles, floor, envRT, rain, smoke,
     stats: { nuts: 0, crates: 0, total: crates.length, gear: false, time: 0 },
-    hintsShown: new Set(), done: false, fade: 0, streak: 0, streakT: 0, route: b.route, city: b.city, capsules: b.capsules,
+    hintsShown: new Set(), done: false, fade: 0, streak: 0, streakT: 0, route: b.route, city: b.city, live: b.live, spots: b.settleSpots || [], grand: b.grand, capsules: b.capsules,
   };
   audio.song(L.music);
   hud(true);
@@ -523,7 +527,8 @@ function update(dt, inp) {
   $('prompt').classList.toggle('on', !!ring);
   for (const a of G.out.animated) if (a.kind === 'pad') a.mesh.scale.y = 1 + Math.sin(time * 6) * 0.15;
   for (const w of G.spinning) w.rotation.z += dt * 0.8;
-  if (G.city) G.city.update(dt);
+  if (G.city) G.city.update(dt, player.pos);
+  for (const l of G.live) l.update(dt);
 
   // floor and particles
   if (G.floor && G.floor.material.map) G.floor.material.map.offset.x += dt * 0.01;
@@ -563,6 +568,7 @@ function update(dt, inp) {
   G.sky.material.uniforms.time.value += dt;
 }
 
+const bufSize = new THREE.Vector2(), heroAt = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 function updateCamera(dt, inp) {
   const moving = Math.hypot(player.vel.x, player.vel.z) > 2;
   const manual = Math.abs(inp.camX) > 0.01 || Math.abs(inp.camY) > 0.01;
@@ -596,6 +602,10 @@ function updateCamera(dt, inp) {
   camera.position.copy(cam.pos);
   if (cam.shake > 0) { cam.shake -= dt; camera.position.add(new THREE.Vector3((Math.random() - 0.5) * cam.shake, (Math.random() - 0.5) * cam.shake, (Math.random() - 0.5) * cam.shake)); }
   camera.lookAt(cam.look);
+  // Tell the scenery where the hero is on screen, so that what is in the way can dissolve.
+  camera.updateMatrixWorld(); renderer.getDrawingBufferSize(bufSize); heroAt.copy(player.pos); heroAt.y += 0.9;
+  const away = -tmpV2.copy(heroAt).applyMatrix4(camera.matrixWorldInverse).z; heroAt.project(camera);
+  focusRes.value = bufSize.y; focus.value.set((heroAt.x * 0.5 + 0.5) * bufSize.x, (heroAt.y * 0.5 + 0.5) * bufSize.y, away, 3.2);
 }
 
 function finishLevel() {
@@ -763,48 +773,54 @@ const titleScene = new THREE.Scene();
   const b = new Builder(titleScene, L, tex, 5);
   b.start(14, 12).ground(10, 8).corner(60, 5).ground(8, 7);
   b.finish();
+  const TY = b.areas[0].y;
   // Vindhem's own sky, haze and mountains
   const sky = makeSky(L); titleScene.add(sky);
+  { const e = new THREE.Scene(); e.add(makeSky(L)); titleScene.environment = pmrem.fromScene(e, 0.02).texture; titleScene.environmentIntensity = 0.6; }
   titleScene.fog = new THREE.Fog(L.fog.color, L.fog.near, L.fog.far);
   setHeightFog(L.haze, b.lowest);
   buildRange(titleScene, L, b);
   buildSkyExtras(titleScene, L);
   const fl = makeFloor(L, b.floorY); if (fl) titleScene.add(fl);
   titleScene.add(new THREE.HemisphereLight(L.hemi.sky, L.hemi.ground, L.hemi.intensity));
-  const s = new THREE.DirectionalLight(L.sun.color, L.sun.intensity); s.position.set(20, 30, 10); titleScene.add(s);
-  const h2 = makeHero(); h2.root.position.set(0, 0.25, 11); h2.root.rotation.y = Math.PI * 0.85; titleScene.add(h2.root);
-  const d2 = makeDot(); d2.root.position.set(0.9, 1.9, 11.2); titleScene.add(d2.root);
-  titleScene.userData = { h2, d2, sky };
+  const s = new THREE.DirectionalLight(L.sun.color, L.sun.intensity); s.position.set(-10, TY + 22, 2); s.target.position.set(0, TY, 14); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 }); s.shadow.normalBias = 0.05; titleScene.add(s, s.target);
+  const h2 = makeHero(); h2.root.position.set(0.6, TY, 14.5); h2.root.rotation.y = Math.PI * 0.85; titleScene.add(h2.root);
+  const d2 = makeDot(); d2.root.position.set(1.5, TY + 1.6, 14.7); titleScene.add(d2.root);
+  titleScene.userData = { h2, d2, sky, live: b.live, TY };
 }
 let titleT = 0;
 function titleSpin(dt) {
   titleT += dt;
-  const a = titleT * 0.12;
-  camera.position.set(Math.sin(a) * 30, 20, 12 + Math.cos(a) * 30);
-  camera.lookAt(0, 7, 12);
-  const { h2, d2, sky } = titleScene.userData;
+  const { h2, d2, sky, live, TY } = titleScene.userData, wide = clamp(camera.aspect - 0.8, 0, 1);
+  // Close to Nilo, swaying slowly, with the hero to the right of the menu.
+  const a = h2.root.rotation.y - 0.35 + Math.sin(titleT * 0.16) * 0.4, side = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), at = h2.root.position;
+  focus.value.w = 0;
+  camera.position.set(at.x + Math.sin(a) * 4.4, TY + 1.05 + Math.sin(titleT * 0.23) * 0.2, at.z + Math.cos(a) * 4.4);
+  camera.lookAt(new THREE.Vector3(at.x, TY + 1.15, at.z).addScaledVector(side, -1.35 * wide));
+  for (const l of live) l.update(dt);
   sky.position.copy(camera.position); sky.material.uniforms.time.value = titleT;
   animateHero(h2, { vel: new THREE.Vector3(), grounded: true, state: 'normal', attackT: 0, flipT: 0, yaw: 0 }, dt);
-  d2.root.position.y = 1.9 + Math.sin(titleT * 2) * 0.1; d2.root.rotation.y = Math.sin(titleT) * 0.5;
+  animateDot(d2, h2, { pos: h2.root.position, vel: new THREE.Vector3(), yaw: h2.root.rotation.y, state: 'normal', gliding: false, attackT: 0 }, dt);
 }
 
 show('title');
 if (!TEST) requestAnimationFrame(frame);
 
 // Hooks for automated tests: drive the game frame by frame.
-window.__game = {
+window.__game = { renderer,
   LEVELS, player, get G() { return G; }, P,
   load(i) { loadLevel(i); mode = 'play'; show('hud'); return G.out.crates.length; },
   step(frames = 1, inp = {}, dt = 1 / 60) { for (let i = 0; i < frames; i++) update(dt, { ...noInput, ...inp }); },
   render() { render(); },
   frame() { frame(); },
   warnings(i) { const sc = new THREE.Scene(); const b = new Builder(sc, LEVELS[i], tex, LEVELS[i].seed); LEVELS[i].script(b); extendLevel(b, LEVELS[i]); b.finish(); dispose(sc); return { warnings: b.warnings, route: b.route.length, crates: b.out.crates.length, gear: !!b.out.gear, goal: !!b.out.goal, length: Math.round(b.mainLength), checkpoints: b.out.checkpoints.length }; },
-  setCam(eye, target) { camera.position.set(...eye); camera.lookAt(...target); G.sky.position.copy(camera.position); },
+  setCam(eye, target) { focus.value.w = 0; camera.position.set(...eye); camera.lookAt(...target); G.sky.position.copy(camera.position); },
   showMap, mode: () => mode, cam,
   async bot(i, kinds, trace) { const m = await import('./bot.js'); return m.runBot(window.__game, i, kinds, trace); },
   // A map from straight above, with everything a map needs to mark. For the planet guide.
+  hero, dot,
   mapView(i, px) {
-    loadLevel(i); mode = 'play';
+    loadLevel(i); mode = 'play'; focus.value.w = 0;
     const G2 = G, caps = G2.route;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const r of caps) { x0 = Math.min(x0, r.p.x); x1 = Math.max(x1, r.p.x); z0 = Math.min(z0, r.p.z); z1 = Math.max(z1, r.p.z); }

@@ -11,6 +11,8 @@ import { P } from './player.js';
 import { makeTerrain } from './terrain.js';
 import { spikes, rockColumn } from './kit.js';
 import { buildCity } from './city.js';
+import { grandPieces } from './grand.js';
+import { setLow } from './wonders.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -46,6 +48,7 @@ export class Builder {
     this.deco = rng(seed * 7 + 3); // for decoration that must not change where the crates end up
     this.windmills = [];
     this.capsules = [];
+    this.live = []; // things that move on their own
     this.pillars = []; // rock pieces and metal decks, which get something to stand on in finish()
     this.piers = [];
     this._w = 6;
@@ -163,14 +166,18 @@ export class Builder {
     const F = this.F(), R = this.R(), n = Math.max(2, Math.round(len / 2));
     if (style) {
       // stone: a low wall of thick posts and a broad rail. steel: a chunky yellow tube on dark brackets.
-      const stone = style === 'stone', m = Math.max(2, Math.round(len / (stone ? 1.6 : 2.2)));
+      const china = style === 'china', stone = china || style === 'stone', m = Math.max(2, Math.round(len / (stone ? 1.6 : 2.2)));
       for (const sd of [-1, 1]) {
         const mid = c.clone().addScaledVector(R, sd * (w / 2 - 0.12));
-        if (stone) this.B.add(roundBox(0.42, 0.2, 1, 0.06), 'stone', mat([mid.x, y + 0.86, mid.z], [0, this.yaw, 0], [1, 1, len]), color);
+        if (stone) this.B.add(roundBox(china ? 0.3 : 0.42, china ? 0.14 : 0.2, 1, 0.06), china ? 'gloss' : 'stone', mat([mid.x, y + 0.86, mid.z], [0, this.yaw, 0], [1, 1, len]), color);
         else this.B.add(geo.cyl, 'metal', mat([mid.x, y + 0.92, mid.z], [Math.PI / 2, this.yaw, 0], [0.15, len, 0.15]), color);
         for (let i = 0; i <= m; i++) {
           const q = mid.clone().addScaledVector(F, -len / 2 + 0.25 + (len - 0.5) * (i / m)), big = i % 3 === 0;
-          if (stone) {
+          if (china) { // small vases, and a gilded knob on every third
+            this.B.add(geo.sphereLo, 'gloss', mat([q.x, y + 0.36, q.z], [0, 0, 0], [0.19, 0.27, 0.19]), big ? 0x2747a6 : color);
+            this.B.add(geo.cyl, 'gloss', mat([q.x, y + 0.42, q.z], [0, 0, 0], [0.08, 0.8, 0.08]), color);
+            if (big) this.B.add(geo.sphereLo, 'metal', mat([q.x, y + 1.02, q.z], [0, 0, 0], 0.15), 0xe0ac3c);
+          } else if (stone) {
             this.B.add(geo.cyl, 'stone', mat([q.x, y + 0.42, q.z], [0, 0, 0], [big ? 0.22 : 0.11, 0.8, big ? 0.22 : 0.11]), color);
             if (big) this.B.add(geo.sphereLo, 'metal', mat([q.x, y + 1.08, q.z], [0, 0, 0], 0.17), 0xb08c3c);
           } else {
@@ -194,15 +201,15 @@ export class Builder {
 
   // A worn path along the middle of the ground, with ragged edges and flat stones laid in it.
   dirtPath(c, w, len, y) {
-    const F = this.F(), R = this.R(), n = Math.max(3, Math.round(len / 1.2)), pos = [], col = [], c1 = new THREE.Color(this.pal.path), c2 = new THREE.Color(this.pal.top).lerp(c1, 0.35);
+    const F = this.F(), R = this.R(), n = Math.max(3, Math.round(len / 1.2)), pos = [], col = [], c1 = new THREE.Color(this.pal.path), c3 = new THREE.Color(this.pal.top), c2 = c3.clone().lerp(c1, 0.35);
     const rows = [];
     for (let i = 0; i <= n; i++) {
       const o = c.clone().addScaledVector(F, -len / 2 + 0.3 + (len - 0.6) * i / n), m = (fbm(o.x * 0.2, o.z * 0.2, 2) - 0.4) * 1.2, hw = w * 0.19 + this.deco() * 0.4;
       rows.push([-hw - 0.5, -hw, hw, hw + 0.5].map((x) => o.clone().addScaledVector(R, x + m)));
     }
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
-      const cc = [k === 0 ? c2 : c1, k === 2 ? c2 : c1], a = rows[i][k], b = rows[i][k + 1], d = rows[i + 1][k], e = rows[i + 1][k + 1];
-      for (const [q, z] of [[a, cc[0]], [d, cc[0]], [b, cc[1]], [b, cc[1]], [d, cc[0]], [e, cc[1]]]) { pos.push(q.x, y + 0.035, q.z); col.push(z.r, z.g, z.b); }
+      const cc = [k === 0 ? c2 : c1, k === 2 ? c2 : c1], e0 = i === 0 ? c3 : null, e1 = i === n - 1 ? c3 : null, a = rows[i][k], b = rows[i][k + 1], d = rows[i + 1][k], e = rows[i + 1][k + 1];
+      for (const [q, z] of [[a, e0 || cc[0]], [d, e1 || cc[0]], [b, e0 || cc[1]], [b, e0 || cc[1]], [d, e1 || cc[0]], [e, e1 || cc[1]]]) { pos.push(q.x, y + 0.035, q.z); col.push(z.r, z.g, z.b); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -636,6 +643,7 @@ export class Builder {
     this.floorY = this.lowest - (b.floor.kind === 'void' || b.floor.kind === 'cloud' ? 26 : 12);
     this.world.killY = b.floor.kind === 'void' || b.floor.kind === 'cloud' ? this.lowest - 22 : this.floorY + 0.4;
     const city = b.land && b.land.mode === 'city';
+    setLow(this.quality !== 'high');
     if (city) this.city = buildCity(this);
     else {
       // The land around the route.
@@ -666,12 +674,13 @@ export class Builder {
     // Scenery out on the land, then the far backdrop.
     this.B.far = false;
     this.noSolid = true;
-    if (!city) { settlements(this, rnd); landscape(this, rnd); }
+    if (!city) { settlements(this, rnd); grandPieces(this); landscape(this, rnd); }
     this.B.far = true;
     b.vista(this, box, rnd);
     this.B.far = false;
     this.noSolid = false;
     this.B.build(this.scene);
+    for (const l of this.live) if (l.build) l.build();
     return this;
   }
 

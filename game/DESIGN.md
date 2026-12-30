@@ -71,28 +71,32 @@ YouTube, och flera saker stämde inte:
 | Klippor med vågräta band | Klippor av stora, rundade block med sprickor, och gräs som hänger över kanten |
 | Kupolhus överallt | Varje planet har sin egen byggstil |
 
-Per planet, och vad vi gjorde av det (egna former, inga kopierade byggnader eller banor):
-
-- **Kerwan → Aurelia.** Stentorn i avsatser, fenor och höga valv, mässingskupoler med spiror,
-  klängväxter, runda träd, gräsmattor längs vägen och takträdgårdar under den.
-- **Megapolis → Neonia.** Tjocka ståltorn med band, grå hus med gröna fönster, ljusa torg med stora
-  oregelbundna plattor, gula räcken, röda rälsar och ljusblått dis. Neonia är nu i dagsljus.
-- **Novalis → Vindhem.** Stenhus i trappsteg med mörka lister och kupoler i koppar och lila,
-  dubbla kopparrör, platta träd på vridna stammar, jordstigar med platta stenar.
-- **Barlow och Tabora → Sandara.** Ljus sand, vita klippor, grå molnhimmel, segel på stålbågar och
-  vita hyddor.
-- **Oozla → Mossmyr.** Mörkt träsk under rostbrun himmel, hängande mossa, stenar i mossiga
-  trappsteg, turkosa fönster.
-- **Hoven → Frostheim.** Blå skugga på snön, skifferklippor, stenlagd stig, lyktstolpar, runda
-  stugor under breda tak.
-- **Gaspar → Glödverket.** Ockragul sand, lutande bruna klippblock, törnträd, taggiga kalebasser.
-- **Pokitaru → Korallrev.** Turkost vatten, mörka klippor med gräs på toppen, hotelltorn med guldkant.
-- **Blargs station → Stjärnstationen.** Brun sten, blå plåtgolv och gröna ljuslister.
-
-Vägen står nu nästan överallt på klippelare eller stålben i stället för att sväva. Trean är inte
-genomgången på samma sätt än.
+En tidigare version av Nilo & Dot följde de här utseendena planet för planet, och blev för lik
+förlagorna. Därför gjordes alla tio planeterna om från grunden med egna idéer, se nedan. Kvar från
+analysen är principerna: ett tydligt landskap per planet, mjukt målade ytor, starka himlar, djup i
+luften, en väg högt över marken, trafik i städerna och mycket att titta på.
 
 Inspelningarna är bara referens. Inga bilder ur spelen finns i repot.
+
+## Planeterna: en stor idé var
+
+Varje planet bygger på en enda egen idé som går att säga i en mening, och allt på planeten följer den.
+
+| Planet | Idén | Porten över vägen |
+|---|---|---|
+| Vindhem | Allt drivs av vinden: husstora maskrosor, vindsnurror, båtar som blivit hem och båtar som flyger under ett frö | En båge av rankor med snurror |
+| Sandara | Ett hav som torkat ut: korallträd, strandade skepp, snäckhus | Skelettet av ett jättedjur, som man går igenom |
+| Mossmyr | Ett träsk där växterna är lyktor och folk bor i kittlar som ångar | Lyktplantor som hänger ljus över stigen |
+| Frostheim | En storm som frös mitt i: vågor av is, hus som är kaminer, plommonfärgade granar | En våg som brutit över stigen och stannat där |
+| Aurelia | En stad av porslin: torn av staplade koppar, krukor och tekannor, målade i kobolt och lagade med guld. Bilarna är koppar på fat | |
+| Glödverket | En smedja: kugghjul som griper i varandra, basaltpelare, deglar som häller metall | Kugghjul på en balk mellan två pelare |
+| Korallrev | Ett rev ovanför ytan: maneter, fiskstim och rockor simmar i luften | En korallbåge |
+| Kristallgrottan | Insidan av en sten, fodrad med honungsgula kristaller | En ring av sten med kristaller inåt |
+| Neonia | En stad av hemelektronik: radiorör, högtalare, förstärkare, skivspelare. Lampor, högtalarkoner och staplar rör sig i takt | |
+| Stjärnstationen | Ett planetarium: planeter på mässingsarmar, observatorier, stjärnlyktor | En mässingsring där små planeter far runt |
+
+Verken längs vägen (`js/grand.js`) placeras efter lådorna, aldrig närmare vägen än sin egen storlek,
+och ändrar inget i själva banan. Det som ändå hamnar mellan kameran och Nilo löses upp.
 
 ## Vad Nilo & Dot gör av det
 
@@ -110,25 +114,35 @@ Inspelningarna är bara referens. Inga bilder ur spelen finns i repot.
   Bredvid vägen finns en plan kant i vägens höjd, sedan antingen en klippa upp till en platå eller
   ett stup ner i en ravin. Under varje lucka, räls, ring och rörlig platta är marken bortskuren, så
   att hoppen förblir hopp. Längre bort blir det öppet land med kullar, platåer, dalar och sjöar.
-  Natur och landmärken (väderkvarnar, byar, fyrar, torn, skorstenar, kupoler) står på platåerna.
+  Natur och små byar står på platåerna, och stora verk och portar står längs vägen.
   Branta sluttningar fungerar som väggar, och den som faller långt ner i en ravin börjar om vid
   senaste kontrollpunkten.
 - **Städer.** Aurelia och Neonia har ingen terräng. I stället står hundratals torn på ett rutnät
-  av kvarter runt vägen (`js/city.js`, se ovan). Tornen håller minst fem meters avstånd från vägen, så
+  av kvarter runt vägen (`js/city.js`, med utseendet i `js/citystyles.js`). Tornen håller minst fem meters avstånd från vägen, så
   vägen går som gångbroar och tak genom stadens gator.
 - **Ratchet & Clank 2-detaljer.** Broar över raviner på naturplaneterna, räcken längs
   gångvägarna i städerna och en automat vid skeppet på varje planet.
 - **Inga omöjliga hopp.** Byggaren varnar för varje hopp som är längre än hjältens räckvidd, och
   botten i testerna spelar varje hopp och åktur med den riktiga fysiken.
 - **Allt är kod.** Figurerna består av enkla former med material. Natur och byggnader slås ihop
-  till ett fåtal meshar per bana, så att även en detaljerad bana går snabbt att rita på en mobil.
+  till en mesh per material och ruta mark, så att det som är bakom kameran aldrig ritas.
 
 ## Figurerna
 
-- **Nilo** är en rosa axolotl med frilliga gälar, stora ögon, skyddsglasögon på pannan, en orange
-  flygdräkt med verktygsbälte och en kugghammare. Svansen viftar och gälarna rör sig.
-- **Dot** är en liten vit robot med ett turkost band, ett stort linsöga och en antenn. Dot svävar
-  bredvid Nilo. När Nilo glider fäller Dot ut en propeller och lyfter.
+- **Nilo** är en *fjuning*, ett eget påhittat djur: petrolgrön päls, gräddvitt ansikte, långa bakåtsvepta
+  öron med korallfärgade toppar och en yvig svans. Nilo har gul jacka, röd halsduk, skyddsglasögon,
+  ryggsäck, rostfärgade kängor och en kugghammare. Kroppen är skulpterad i kod av mjuka former som
+  smälter ihop, och pälsen är många tunna lager (`js/sculpt.js`).
+- **Dot** är en päronformad lyktrobot med ett öga och en randig paraplyhatt. När Nilo glider fälls
+  hatten ut, och Nilo hänger i Dots handtag.
+
+### Rörelserna
+
+Alla rörelser räknas fram, i `js/nilo.js`. Fötterna står still mot marken medan kroppen rör sig framåt,
+och öron, svans och halsduk släpar efter. Hoppet har avstamp, uppdrag, vändning, fall och en landning som
+fjädrar. Dubbelhoppet är en av tre volter. Slagen är en serie på tre där hela kroppen är med. Det finns
+egna ställningar för räls, linbana, glidflykt och markslag, och små vanor när Nilo står still.
+Rörelserna är gjorda utan förlaga: vi har bara sett stillbilder ur spelen, inga rörelser.
 
 Båda är egna figurer. Ratchet och Clank tillhör Insomniac Games och finns inte med.
 
