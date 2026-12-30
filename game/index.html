@@ -48,6 +48,7 @@ h1,h2,.f{font-family:Fredoka,Nunito,sans-serif}
       <span class="k">Höger spak</span><span>Kamera, △ ställer den bakom dig</span>
       <span class="k">Tangentbord</span><span>WASD, mellanslag, J eller klick, E, piltangenter eller mus för kameran</span>
     </div>
+    <p id="nogpu" hidden>Webbläsaren använder inte datorns grafikkort, så spelet blir tungt. Slå på maskinvaruacceleration i webbläsarens inställningar, under System, och starta om webbläsaren.</p>
     <p class="note">Koppla in PS5-kontrollen med USB eller Bluetooth och tryck på en knapp. Klicka en gång för ljud.</p>
   </div>
 </section>
@@ -73,12 +74,15 @@ h1,h2,.f{font-family:Fredoka,Nunito,sans-serif}
 <style>
 #hud{pointer-events:none;align-items:flex-start;justify-content:space-between;padding:max(12px,env(safe-area-inset-top)) 14px 0}
 .pills{display:flex;gap:8px;flex-wrap:wrap}
-.pill{display:flex;align-items:center;gap:8px;background:rgba(10,15,38,.62);backdrop-filter:blur(6px);border-radius:999px;padding:6px 14px 6px 8px;font:600 20px Fredoka,sans-serif}
+.pill{display:flex;align-items:center;gap:8px;background:rgba(10,15,38,.7);border-radius:999px;padding:6px 14px 6px 8px;font:600 20px Fredoka,sans-serif}
 .pill.pop{animation:pop .25s}
 @keyframes pop{50%{transform:scale(1.12)}}
 .nut{width:26px;height:26px;background:linear-gradient(135deg,#fff,#aeb9c6);clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);position:relative}
 .nut::after{content:"";position:absolute;inset:8px;border-radius:50%;background:#4a5566}
 .crate{width:24px;height:24px;border-radius:4px;background:#c98a45;border:3px solid #7a4a1f}
+#hud-hearts{display:flex;gap:3px;padding-left:4px}
+#hud-hearts i{width:24px;height:24px;background:#4a4a66;clip-path:path('M12 22C4 15 1 11 1 7a5.6 5.6 0 0 1 11-2 5.6 5.6 0 0 1 11 2c0 4-3 8-11 15Z')}
+#hud-hearts i.on{background:linear-gradient(160deg,#ff8a90,#f0304a 60%)}
 #hud-gear{width:28px;height:28px;border-radius:50%;background:conic-gradient(var(--gold) 0 12%,transparent 0 25%,var(--gold) 0 37%,transparent 0 50%,var(--gold) 0 62%,transparent 0 75%,var(--gold) 0 87%,transparent 0);opacity:.25;filter:drop-shadow(0 0 6px var(--gold))}
 #hud-gear.got{opacity:1}
 #hud-planet{font:600 16px Fredoka,sans-serif;opacity:.85;padding:6px 10px}
@@ -87,6 +91,7 @@ body.pad #pause-btn{display:none}
 </style>
 <section id="hud" class="screen">
   <div class="pills">
+    <div class="pill" id="hud-heartbox"><span id="hud-hearts" role="img"></span></div>
     <div class="pill" id="hud-nutbox"><span class="nut"></span><span id="hud-nuts">0</span></div>
     <div class="pill"><span class="crate"></span><span id="hud-crates">0 / 0</span></div>
     <div class="pill"><span id="hud-gear" title="Stjärnkugge"></span><span id="hud-planet"></span></div>
@@ -95,12 +100,14 @@ body.pad #pause-btn{display:none}
 </section>
 
 <style>
-.overlay{align-items:center;justify-content:center;background:rgba(10,15,38,.62);backdrop-filter:blur(4px)}
+.overlay{align-items:center;justify-content:center;background:rgba(10,15,38,.72)}
 .panel{background:var(--navy);border-radius:28px;padding:28px clamp(20px,4vw,40px);width:min(460px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.5);border:3px solid rgba(255,255,255,.08)}
 .panel h2{font-size:clamp(30px,5vw,42px);line-height:1.05;margin:0 0 6px}
 .panel .stack{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 .stats{display:grid;grid-template-columns:1fr auto;gap:8px;margin:16px 0 4px;font-size:17px}
 .stats b{font:600 20px Fredoka,sans-serif;color:var(--gold);text-align:right}
+#perf{margin:14px 0 0;font-size:13px;line-height:1.4;opacity:.75;overflow-wrap:anywhere}
+#nogpu{background:#7a2a1a;border-radius:14px;padding:10px 14px;margin:0 0 12px;font-size:15px;line-height:1.35}
 #done-planet{color:var(--pink);font:600 18px Fredoka,sans-serif}
 </style>
 <section id="pause" class="screen overlay">
@@ -109,9 +116,10 @@ body.pad #pause-btn{display:none}
       <button id="btn-resume" class="btn primary">Fortsätt</button>
       <button id="btn-restart" class="btn">Tillbaka till kontrollpunkten</button>
       <button id="btn-sound" class="btn">Ljud: på</button>
-      <button id="btn-gfx" class="btn">Grafik: hög</button>
+      <button id="btn-gfx" class="btn">Grafik: auto</button>
       <button id="btn-quit" class="btn ghost">Planetkartan</button>
     </div>
+    <p id="perf"></p>
   </div>
 </section>
 <section id="done" class="screen overlay">
@@ -119,6 +127,7 @@ body.pad #pause-btn{display:none}
     <div class="stats">
       <span>Muttrar</span><b id="done-nuts"></b>
       <span>Lådor</span><b id="done-crates"></b>
+      <span>Fiender</span><b id="done-foes"></b>
       <span>Stjärnkugge</span><b id="done-gear"></b>
       <span>Tid</span><b id="done-time"></b>
     </div>

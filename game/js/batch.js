@@ -1,6 +1,6 @@
 // Static scenery is merged into one mesh per material, so a detailed level stays cheap to draw.
 import * as THREE from 'three';
-import { mergeGeometries } from './addons/BufferGeometryUtils.js';
+import { mergeByPlace } from './lod.js';
 import { makeDetails, applyDetail } from './detail.js';
 import { cardTexture } from './cards.js';
 
@@ -11,6 +11,7 @@ const tmp = new THREE.Color();
 export const focus = { value: new THREE.Vector4(0, 0, 0, 0) }, focusRes = { value: 720 };
 export function seeThrough(m) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+  if (!m.isMeshLambertMaterial) { m.userData.base = prev; m.userData.baseKey = key; if (!m.isMeshStandardMaterial) { m.userData.solid = m.clone(); m.userData.solid.userData = {}; } }
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r); sh.uniforms.uFocus = focus; sh.uniforms.uFocusRes = focusRes;
     sh.fragmentShader = 'uniform vec4 uFocus; uniform float uFocusRes;\n' + sh.fragmentShader.replace('void main() {', `void main() {
@@ -53,7 +54,7 @@ export function makeTerrainMaterial(detail = {}) {
   };
   const key = m.customProgramCacheKey();
   m.customProgramCacheKey = () => key + 'terrain';
-  return m;
+  return keepBase(m);
 }
 
 export function makeMaterials(detail = {}) {
@@ -91,8 +92,10 @@ export function makeMaterials(detail = {}) {
   applyDetail(m.metal, D, { top: 'panel', side: 'panel', scale: 0.5, strength: 0.22 });
   applyDetail(m.foliage, D, { top: 'moss', side: 'moss', scale: 0.6, strength: 0.3 });
   for (const k of ['std', 'flat', 'metal', 'glow', 'foliage', 'gloss', 'ice', 'gem', 'crag', 'leaf', 'glass']) seeThrough(m[k]);
+  for (const k of ['ground', 'cliff', 'deck', 'stone', 'path', 'card']) keepBase(m[k]);
   return m;
 }
+const keepBase = (m) => { m.userData.base = m.onBeforeCompile; m.userData.baseKey = m.customProgramCacheKey(); return m; };
 
 export class Batch {
   constructor(materials, rnd = Math.random) {
@@ -130,36 +133,14 @@ export class Batch {
     return g;
   }
 
-  build(parent) {
-    const meshes = [];
+  build(parent, lod) {
     for (const [key, list] of Object.entries(this.lists)) {
-      for (const merged of mergeByPlace(list)) {
-        const m = new THREE.Mesh(merged, this.mats[key]);
-        m.castShadow = key !== 'glow' && key !== 'glass' && key !== 'ground' && key !== 'path';
-        m.receiveShadow = key !== 'glow' && key !== 'ice';
-        m.matrixAutoUpdate = false;
-        m.updateMatrix();
-        parent.add(m);
-        meshes.push(m);
-      }
+      const cast = key !== 'glow' && key !== 'glass' && key !== 'ground' && key !== 'path', receive = key !== 'glow' && key !== 'ice';
+      for (const cell of mergeByPlace(list)) lod.add(parent, cell, this.mats[key], { cast, receive });
       list.forEach((g) => g.dispose());
     }
     this.lists = {};
-    return meshes;
   }
-}
-
-// Merges geometries into one per square of land, so that what is behind the camera, and shadows of
-// things far away, are never drawn.
-const CELL = 110;
-export function mergeByPlace(list) {
-  const cells = new Map();
-  for (const g of list) {
-    const p = g.attributes.position, h = p.count >> 1, k = Math.round((p.getX(0) + p.getX(h)) / 2 / CELL) + ',' + Math.round((p.getZ(0) + p.getZ(h)) / 2 / CELL);
-    if (!cells.has(k)) cells.set(k, []);
-    cells.get(k).push(g);
-  }
-  return [...cells.values()].map((l) => { const g = mergeGeometries(l, false); g.computeBoundingSphere(); return g; });
 }
 
 // Colour every vertex of a geometry by a function of its position and normal.

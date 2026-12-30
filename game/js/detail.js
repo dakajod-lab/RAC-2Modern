@@ -216,7 +216,8 @@ export function applyDetail(material, D, cfg) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D dTop; uniform sampler2D dSide; uniform vec2 dScale; uniform float dStrength; varying vec3 vDPos; varying vec3 vDNrm;')
       .replace('#include <map_fragment>', `#include <map_fragment>
-        {
+        float dFade = 1.0 - smoothstep(70.0, 260.0, length(vDPos - cameraPosition));
+        if (dFade > 0.01) {
           // the top pattern only on ground that is fairly flat, so it never stretches down a slope
           vec3 an = abs(normalize(vDNrm));
           float wy = smoothstep(0.5, 0.8, an.y);
@@ -225,8 +226,7 @@ export function applyDetail(material, D, cfg) {
           float dx = texture2D(dSide, vec2(vDPos.z, vDPos.y) * dScale.y).r;
           float dz = texture2D(dSide, vec2(vDPos.x, vDPos.y) * dScale.y).r;
           float d = dy * wy + (dx * sxz.x + dz * sxz.y) * (1.0 - wy);
-          float fade = 1.0 - smoothstep(70.0, 260.0, length(vDPos - cameraPosition));
-          diffuseColor.rgb *= mix(1.0, d * 2.0, dStrength * (0.35 + 0.65 * fade));
+          diffuseColor.rgb *= mix(1.0, d * 2.0, dStrength * dFade);
         }`);
   };
   const key = material.customProgramCacheKey ? material.customProgramCacheKey() : '';

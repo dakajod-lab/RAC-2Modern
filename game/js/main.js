@@ -8,6 +8,8 @@ import { makeDot, animateDot, makeCrateMesh, makeNut } from './models.js';
 import { makeHero, animateHero } from './nilo.js';
 import { setFurLayers } from './sculpt.js';
 import { focus, focusRes } from './batch.js';
+import { setSkyLight } from './lod.js';
+import { LEVELS5, AutoLevel, gpuName, isSoftware, guessLevel, ratioFor, setSamples } from './graphics.js';
 import { makeTextures } from './textures.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
@@ -19,46 +21,85 @@ import { OutputPass } from './addons/postprocessing/OutputPass.js';
 import { ShaderPass } from './addons/postprocessing/ShaderPass.js';
 import { makeSky, buildPlanets, setHeightFog, buildRange } from './atmos.js';
 import { makeRain, makeSmoke } from './weather.js';
+import { Enemies } from './enemies.js';
 
 const TEST = new URLSearchParams(location.search).has('test');
 const MOBILE = matchMedia('(pointer: coarse)').matches;
 const $ = (id) => document.getElementById(id);
 
+// ---------- saved progress ----------
+const SAVE = 'nilo-dot-progress-v1';
+let progress = { unlocked: 1, best: {} };
+try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.best) progress = s; } catch (e) { /* no storage */ }
+const hotData = window.claude?.hot?.data;
+if (hotData && hotData.progress) progress = hotData.progress;
+progress.settings ||= {};
+delete progress.settings.quality;
+progress.settings.gfx ??= 'auto'; // or a fixed level, 0 to 4
+function save() {
+  try { localStorage.setItem(SAVE, JSON.stringify(progress)); } catch (e) { /* no storage */ }
+}
+window.claude?.hot?.snapshot?.(() => ({ progress }));
+
 // ---------- renderer ----------
-const renderer = new THREE.WebGLRenderer({ antialias: !MOBILE, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
-renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : 2));
+const firstTier = progress.settings.gfx === 'auto' ? progress.settings.level : progress.settings.gfx;
+const renderer = new THREE.WebGLRenderer({ antialias: !MOBILE && firstTier === 1, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
+const GPU = gpuName(renderer.getContext());
+let level = TEST ? 4 : firstTier ?? guessLevel(GPU, MOBILE);
+const auto = new AutoLevel(level, progress.settings.failed);
+let Q = LEVELS5[level];
+// near to far, so that hidden pixels are never coloured
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id);
+renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('game').appendChild(renderer.domElement);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 2000);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.25, 2000);
 function resize() {
   const w = $('game').clientWidth || innerWidth, h = $('game').clientHeight || innerHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(ratioFor(w, h, Q.px)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 const pmrem = new THREE.PMREMGenerator(renderer);
 
 // Post-processing: soft glow on bright things, then a gentle grade and vignette.
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, sat: { value: 1.05 }, vig: { value: 0.26 } },
+  uniforms: { tDiffuse: { value: null }, sat: { value: 1.05 }, vig: { value: 0.26 }, px: { value: new THREE.Vector2(1, 1) }, smooth_: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float sat, vig; varying vec2 vUv;
-    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float sat, vig, smooth_; uniform vec2 px; varying vec2 vUv;
+    float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+    // Smooths jagged edges afterwards: finds the direction of an edge and blurs along it.
+    vec3 edges(vec2 uv){
+      vec3 m = texture2D(tDiffuse, uv).rgb; if (smooth_ < 0.5) return m;
+      float a = lum(texture2D(tDiffuse, uv + vec2(-1.0, -1.0) * px).rgb), b = lum(texture2D(tDiffuse, uv + vec2(1.0, -1.0) * px).rgb),
+        c = lum(texture2D(tDiffuse, uv + vec2(-1.0, 1.0) * px).rgb), d = lum(texture2D(tDiffuse, uv + px).rgb), e = lum(m);
+      float lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
+      if (hi - lo < max(0.04, hi * 0.1)) return m;
+      vec2 dir = vec2(-((a + b) - (c + d)), (a + c) - (b + d));
+      float k = 1.0 / (min(abs(dir.x), abs(dir.y)) + max((a + b + c + d) * 0.03125, 0.0078));
+      dir = clamp(dir * k, -8.0, 8.0) * px;
+      vec3 A = 0.5 * (texture2D(tDiffuse, uv - dir / 6.0).rgb + texture2D(tDiffuse, uv + dir / 6.0).rgb);
+      vec3 B = A * 0.5 + 0.25 * (texture2D(tDiffuse, uv - dir * 0.5).rgb + texture2D(tDiffuse, uv + dir * 0.5).rgb);
+      float lb = lum(B); return lb < lo || lb > hi ? A : B;
+    }
+    void main(){ vec4 c = vec4(edges(vUv), 1.0); float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
       c.rgb = mix(vec3(l), c.rgb, sat); c.rgb = (c.rgb - 0.5) * 1.05 + 0.5;
       float d = distance(vUv, vec2(0.5)); c.rgb *= 1.0 - vig * smoothstep(0.3, 0.85, d);
       gl_FragColor = c; }`,
 };
-const target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: MOBILE ? 0 : 4 });
+const target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: Q.msaa });
 const composer = new EffectComposer(renderer, target);
 const renderPass = new RenderPass(new THREE.Scene(), camera);
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.45, 1.25);
+// the glow is soft anyway, so half as many pixels are enough
+const bloomSize = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bloomSize(w / 2, h / 2);
 composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE));
 function resizeComposer() {
   const w = $('game').clientWidth || innerWidth, h = $('game').clientHeight || innerHeight;
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
-  bloom.resolution.set(w / 2, h / 2);
+  const g = composer.passes[3].uniforms; g.px.value.set(1 / composer.renderTarget1.width, 1 / composer.renderTarget1.height); g.smooth_.value = Q.msaa ? 0 : 1;
 }
 addEventListener('resize', () => { resize(); resizeComposer(); }); resize(); resizeComposer();
 
@@ -69,20 +110,31 @@ const hero = makeHero();
 const dot = makeDot();
 const player = new Player();
 
-// ---------- saved progress ----------
-const SAVE = 'nilo-dot-progress-v1';
-let progress = { unlocked: 1, best: {} };
-try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.best) progress = s; } catch (e) { /* no storage */ }
-const hotData = window.claude?.hot?.data;
-if (hotData && hotData.progress) progress = hotData.progress;
-progress.settings ||= { quality: MOBILE ? 'low' : 'high' };
-function save() {
-  try { localStorage.setItem(SAVE, JSON.stringify(progress)); } catch (e) { /* no storage */ }
+// ---------- graphics level ----------
+function setLevel(n) {
+  level = n; Q = LEVELS5[n]; auto.level = n; auto.settle(2);
+  if (progress.settings.gfx === 'auto' && !TEST) { progress.settings.level = n; progress.settings.failed = [...auto.failed]; save(); }
+  setSamples(composer, Q.msaa); resize(); resizeComposer(); setFurLayers(Q.fur);
+  if (G) dressScene();
+  gfxLabel();
 }
-window.claude?.hot?.snapshot?.(() => ({ progress }));
+// Shadows, haze and distances of the loaded planet for this level.
+function dressScene() {
+  const { sun, scene, L } = G;
+  sun.castShadow = Q.shadow > 0;
+  if (Q.shadow && sun.shadow.mapSize.x !== Q.shadow) { sun.shadow.mapSize.set(Q.shadow, Q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  const k = Math.min(1, Q.reach / L.fog.far); scene.fog.near = L.fog.near * k; scene.fog.far = L.fog.far * k;
+  G.lod.update(0, player.pos, Q.full, Q.reach, true); renderer.shadowMap.needsUpdate = true;
+}
+function gfxLabel() {
+  const g = progress.settings.gfx, s = LEVELS5[level].name;
+  $('btn-gfx').textContent = g === 'auto' ? 'Grafik: auto (' + s + ')' : 'Grafik: ' + s;
+}
+function perfLine() { $('perf').textContent = auto.fps ? Math.round(auto.fps) + ' bilder per sekund, ' + renderer.domElement.width + ' × ' + renderer.domElement.height + ' punkter. ' + GPU.replace(/^ANGLE \((.*)\)$/, '$1').slice(0, 70) : ''; }
 
 // ---------- game state ----------
 let mode = 'title';
+let PEACE = false; // tests that measure the route play it without enemies
 let G = null; // the loaded planet
 let time = 0;
 const cam = { yaw: 0, pitch: 0.3, dist: 6.6, pos: new THREE.Vector3(), look: new THREE.Vector3(), idle: 0, shake: 0 };
@@ -95,7 +147,12 @@ const debrisMats = {
   metal: new THREE.MeshStandardMaterial({ color: 0x8aa0b8, metalness: 0.6, roughness: 0.4 }),
   boom: new THREE.MeshStandardMaterial({ color: 0xd7372b, roughness: 0.6 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xffc845, metalness: 0.8, roughness: 0.3 }),
+  foe0: new THREE.MeshStandardMaterial({ roughness: 0.4 }), foe1: new THREE.MeshStandardMaterial({ roughness: 0.4 }), foe2: new THREE.MeshStandardMaterial({ roughness: 0.4 }),
 };
+// A small heart to pick up.
+const heartGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, -0.24); s.bezierCurveTo(-0.34, 0.02, -0.26, 0.28, -0.12, 0.26); s.bezierCurveTo(-0.04, 0.25, 0, 0.19, 0, 0.14); s.bezierCurveTo(0, 0.19, 0.04, 0.25, 0.12, 0.26); s.bezierCurveTo(0.26, 0.28, 0.34, 0.02, 0, -0.24); return new THREE.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.05, bevelSegments: 3 }).translate(0, 0, -0.045); })();
+const heartMat = new THREE.MeshStandardMaterial({ color: 0xff4a5a, emissive: 0xb01828, emissiveIntensity: 0.7, roughness: 0.25 });
+const MAX_HP = 4;
 const blob = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false }));
 blob.rotation.x = -Math.PI / 2;
 const tether = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x7ff4ff }));
@@ -203,14 +260,13 @@ function loadLevel(i) {
   const hemi = new THREE.HemisphereLight(L.hemi.sky, L.hemi.ground, L.hemi.intensity); scene.add(hemi);
   const sun = new THREE.DirectionalLight(L.sun.color, L.sun.intensity);
   sun.castShadow = true;
-  const sm = MOBILE ? 1024 : 2048;
-  sun.shadow.mapSize.set(sm, sm);
+  sun.shadow.mapSize.set(Q.shadow || 512, Q.shadow || 512);
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 });
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.07;
   scene.add(sun); scene.add(sun.target);
 
-  setFurLayers(progress.settings.quality === 'high' ? 10 : 5);
-  const b = new Builder(scene, L, tex, L.seed, progress.settings.quality);
+  setFurLayers(Q.fur); setSkyLight(L);
+  const b = new Builder(scene, L, tex, L.seed, Q.fine ? 'high' : 'low');
   L.script(b);
   extendLevel(b, L);
   b.finish();
@@ -269,9 +325,23 @@ function loadLevel(i) {
 
   G = {
     i, L, scene, sky, sun, hemi, world, out, crates, nuts, loose: [], debris: [], sparks: [], spinning, particles, floor, envRT, rain, smoke,
-    stats: { nuts: 0, crates: 0, total: crates.length, gear: false, time: 0 },
-    hintsShown: new Set(), done: false, fade: 0, streak: 0, streakT: 0, route: b.route, city: b.city, live: b.live, spots: b.settleSpots || [], grand: b.grand, capsules: b.capsules,
+    stats: { nuts: 0, crates: 0, total: crates.length, gear: false, time: 0, foes: 0, foesTotal: 0 }, hp: MAX_HP, safe: 0, peaceful: PEACE,
+    hintsShown: new Set(), done: false, fade: 0, streak: 0, streakT: 0, route: b.route, city: b.city, live: b.live, spots: b.settleSpots || [], grand: b.grand, lod: b.lod, capsules: b.capsules,
   };
+  G.enemies = new Enemies(scene, b, L, i, {
+    spark, dust, sound: (n) => audio.play(n), hurt: hurtHero,
+    burst(pos, colors) { colors.forEach((c, k) => { debrisMats['foe' + k].color.set(c); debris(pos, 'foe' + k, 4); }); dust(pos, 8, 0xfff4e0); for (let k = 0; k < 8; k++) spark(pos.clone(), k % 2 ? 0xffd34a : 0xffffff, 0.8, 0.5, new THREE.Vector3((Math.random() - 0.5) * 8, Math.random() * 7, (Math.random() - 0.5) * 8)); audio.play('pop'); input.rumble(0.5, 0.4, 120); cam.shake = Math.max(cam.shake, 0.15); },
+    drop(pos, n) { G.stats.foes++; spawnLoose(pos, n, false); if (G.hp < MAX_HP && (G.hp === 1 || Math.random() < 0.5)) spawnHeart(pos); hud(); },
+  });
+  G.stats.foesTotal = G.enemies.list.length; showHearts();
+  dressScene();
+  // Build every shader now, so that play doesn't stutter when a material first shows up.
+  {
+    const bits = new THREE.Scene(), g0 = new THREE.PlaneGeometry(0.01, 0.01);
+    for (const m of b.lod.materials()) bits.add(new THREE.Mesh(g0, m));
+    renderer.setRenderTarget(Q.post ? composer.renderTarget1 : null); renderer.compile(bits, camera, scene); renderer.compile(scene, camera); renderer.setRenderTarget(null);
+  }
+  auto.settle(2);
   audio.song(L.music);
   hud(true);
   banner(L.name, L.blurb);
@@ -311,6 +381,29 @@ function spawnLoose(pos, n, gold) {
   }
 }
 
+function spawnHeart(pos) {
+  const m = new THREE.Mesh(heartGeo, heartMat); m.position.copy(pos); G.scene.add(m);
+  G.loose.push({ mesh: m, pos: pos.clone(), vel: new THREE.Vector3(0, 6, 0), age: 0, value: 0, heart: true });
+}
+
+// ---------- hearts ----------
+function showHearts(pop) {
+  $('hud-hearts').innerHTML = Array.from({ length: MAX_HP }, (_, i) => `<i class="${i < G.hp ? 'on' : ''}"></i>`).join('');
+  $('hud-hearts').setAttribute('aria-label', G.hp + ' av ' + MAX_HP + ' hjärtan');
+  if (pop) { const b = $('hud-hearts').parentNode; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+}
+// Hit by an enemy: loses a heart, is thrown back, and can't be hit again for a moment.
+function hurtHero(from) {
+  if (G.safe > 0 || G.done || G.fade > 0 || player.state === 'slam') return false;
+  G.hp--; G.safe = 1.7; showHearts(true);
+  const d = player.pos.clone().sub(from); d.y = 0; if (d.lengthSq() < 0.01) d.copy(fwd(player.yaw)).negate(); d.normalize();
+  player.state = 'normal'; player.vel.set(d.x * 7.5, 6.5, d.z * 7.5); player.grounded = false; player.jumps = 2; player.hurtT = 0.42; player.attackT = 0; player.gliding = false;
+  audio.play('ouch'); audio.grinding(false); input.rumble(0.9, 0.6, 220); cam.shake = 0.4;
+  for (let i = 0; i < 8; i++) spark(player.pos.clone().add(new THREE.Vector3(0, 0.9, 0)), i % 2 ? 0xff6a5a : 0xffffff, 0.8);
+  if (G.hp <= 0) respawn();
+  return true;
+}
+
 // ---------- crates ----------
 function breakCrate(cr, how = {}) {
   if (cr.dead) return;
@@ -333,9 +426,9 @@ function explode(pos) {
   input.rumble(1, 1, 300);
   cam.shake = 0.5;
   for (let i = 0; i < 16; i++) spark(pos.clone(), i % 2 ? 0xffb030 : 0xff5020, 1.6, 0.6, new THREE.Vector3((Math.random() - 0.5) * 10, Math.random() * 8, (Math.random() - 0.5) * 10));
-  const light = new THREE.PointLight(0xff8a30, 30, 12, 2); light.position.copy(pos); G.scene.add(light);
-  G.sparks.push({ light, life: 0.35, max: 0.35 });
+  spark(pos.clone(), 0xffa040, 7, 0.3, new THREE.Vector3());
   for (const c of G.crates) if (!c.dead && c.pos.distanceTo(pos) < 3.6) breakCrate(c, { boom: true });
+  if (!G.peaceful) G.enemies.hit(pos, 3.2, 2);
   const d = player.pos.clone().add(new THREE.Vector3(0, 0.8, 0)).sub(pos);
   if (d.length() < 3.2 && player.state === 'normal') {
     d.y = 0; d.normalize();
@@ -359,7 +452,7 @@ function handleEvents() {
       case 'land':
         if (e.data.slam) {
           audio.play('slam'); cam.shake = 0.35; input.rumble(0.6, 0.8, 160);
-          dust(player.pos, 10); hitCrates(player.pos, 2.9, { slam: true });
+          dust(player.pos, 10); hitCrates(player.pos, 2.9, { slam: true }); if (!G.peaceful) G.enemies.hit(player.pos, 2.7, 2);
           if (e.data.collider && e.data.collider.crate) breakCrate(e.data.collider.crate, { slam: true });
         } else if (e.data.speed > 6) { audio.play('land'); dust(player.pos, 4); }
         break;
@@ -368,6 +461,7 @@ function handleEvents() {
         const f = fwd(player.yaw);
         const c = player.pos.clone().addScaledVector(f, 0.95);
         hitCrates(c, e.data.combo === 3 ? 1.9 : 1.45, {});
+        if (!G.peaceful && G.enemies.hit(c, e.data.combo === 3 ? 1.8 : 1.35, e.data.combo === 3 ? 2 : 1, player.pos)) { input.rumble(0.6, 0.3, 90); cam.shake = Math.max(cam.shake, 0.12); }
         break;
       }
       case 'slamStart': audio.play('swing'); break;
@@ -401,7 +495,7 @@ function update(dt, inp) {
     $('fade').style.opacity = String(1 - Math.abs(G.fade * 2 - 1));
     if (G.fade <= 0.5 && !G.respawned) {
       player.place(player.respawn, player.respawnYaw);
-      cam.yaw = player.respawnYaw; G.respawned = true;
+      cam.yaw = player.respawnYaw; G.respawned = true; if (G.hp <= 0) { G.hp = MAX_HP; showHearts(true); } G.safe = 1.5;
     }
     if (G.fade <= 0) { G.respawned = false; $('fade').style.opacity = 0; }
   }
@@ -415,6 +509,11 @@ function update(dt, inp) {
     if (!frozen) player.update(dt / n, k === 0 ? inp : { ...inp, jumpPressed: false, attackPressed: false, zipPressed: false }, cam.yaw, G.world);
     handleEvents();
   }
+
+  // enemies, and the hero blinking after a hit
+  player.alive = !frozen && G.fade <= 0; G.safe -= dt;
+  if (!G.peaceful) G.enemies.update(Math.min(dt, 0.05), player);
+  hero.root.visible = !(G.safe > 0 && G.safe < 1.45 && Math.floor(time * 13) % 2 && G.fade <= 0);
 
   // crates: fuses and wobble
   for (const c of G.crates) {
@@ -435,6 +534,7 @@ function update(dt, inp) {
   const chest = player.pos.clone().add(new THREE.Vector3(0, 0.9, 0));
   const collect = (nu) => {
     G.scene.remove(nu.mesh); nu.dead = true;
+    if (nu.heart) { G.hp = Math.min(MAX_HP, G.hp + 1); showHearts(true); audio.play('heart'); return; }
     S.nuts += nu.value;
     G.streak = G.streakT > 0 ? G.streak + 1 : 0; G.streakT = 0.5;
     audio.play('nut', G.streak);
@@ -464,7 +564,7 @@ function update(dt, inp) {
       const [gy] = G.world.ground(nu.pos.x, nu.pos.z, nu.pos.y + 0.3, 0);
       if (nu.pos.y < gy + 0.15) { nu.pos.y = gy + 0.15; nu.vel.y = Math.abs(nu.vel.y) * 0.35; nu.vel.x *= 0.6; nu.vel.z *= 0.6; }
     }
-    nu.mesh.position.copy(nu.pos); nu.mesh.rotation.y += dt * 8; nu.mesh.rotation.x += dt * 5;
+    nu.mesh.position.copy(nu.pos); nu.mesh.rotation.y += dt * (nu.heart ? 3 : 8); if (!nu.heart) nu.mesh.rotation.x += dt * 5;
     if (d < 0.8 || (nu.age > 4 && d < 30)) collect(nu);
     if (nu.pos.y < G.world.killY - 5) { nu.dead = true; G.scene.remove(nu.mesh); }
   }
@@ -483,7 +583,6 @@ function update(dt, inp) {
   for (const s of G.sparks) {
     s.life -= dt;
     const t = s.life / s.max;
-    if (s.light) { s.light.intensity = 30 * t; if (s.life <= 0) G.scene.remove(s.light); continue; }
     s.s.position.addScaledVector(s.vel, dt); s.vel.multiplyScalar(1 - dt * 2);
     s.s.material.opacity = t;
     s.s.scale.setScalar(s.grow ? s.size * (1.5 - t) : s.size * (0.4 + t * 0.6));
@@ -495,10 +594,10 @@ function update(dt, inp) {
   for (const cp of G.out.checkpoints) {
     if (!cp.mesh || cp.mesh.active) continue;
     if (Math.hypot(player.pos.x - cp.trigger.x, player.pos.z - cp.trigger.z) < 2.6 && Math.abs(player.pos.y - cp.trigger.y) < 2.5) {
-      cp.mesh.active = true; cp.mesh.lampMat.color.set(0x66ffcc); cp.mesh.lampMat.emissive.set(0x33ffaa); cp.mesh.light.intensity = 6;
+      cp.mesh.active = true; cp.mesh.lampMat.color.set(0x66ffcc); cp.mesh.lampMat.emissive.set(0x33ffaa); cp.mesh.light.visible = true;
       player.respawn.copy(cp.pos); player.respawnYaw = cp.yaw;
       audio.play('check'); for (let i = 0; i < 8; i++) spark(cp.trigger.clone().add(new THREE.Vector3(0, 2.4, 0)), 0x66ffcc, 0.7);
-      toast('Kontrollpunkt');
+      toast('Kontrollpunkt'); if (G.hp < MAX_HP) { G.hp = MAX_HP; showHearts(true); audio.play('heart'); }
     }
   }
   const gear = G.out.gear;
@@ -529,6 +628,9 @@ function update(dt, inp) {
   for (const w of G.spinning) w.rotation.z += dt * 0.8;
   if (G.city) G.city.update(dt, player.pos);
   for (const l of G.live) l.update(dt);
+  G.lod.update(dt, cam.pos, Q.full, Q.reach);
+  G.near = (G.near || 0) - dt;
+  if (G.near <= 0) { G.near = 0.25; for (const l of [G.crates, G.nuts]) for (const o of l) if (!o.dead) o.mesh.visible = o.mesh.position.distanceToSquared(player.pos) < Q.small * Q.small; }
 
   // floor and particles
   if (G.floor && G.floor.material.map) G.floor.material.map.offset.x += dt * 0.01;
@@ -553,7 +655,7 @@ function update(dt, inp) {
   animateDot(dot, hero, player, dt);
   const [gy] = G.world.ground(player.pos.x, player.pos.z, player.pos.y + 0.1, 0);
   blob.visible = gy > -Infinity && player.pos.y - gy < 25;
-  if (blob.visible) { blob.position.set(player.pos.x, gy + 0.03, player.pos.z); const s = clamp(1 - (player.pos.y - gy) * 0.04, 0.4, 1); blob.scale.setScalar(s); blob.material.opacity = 0.32 * s; }
+  if (blob.visible) { blob.position.set(player.pos.x, gy + 0.06, player.pos.z); const s = clamp(1 - (player.pos.y - gy) * 0.04, 0.4, 1); blob.scale.setScalar(s); blob.material.opacity = 0.32 * s; }
   tether.visible = player.state === 'zip';
   if (tether.visible) {
     const hand = new THREE.Vector3(); hero.arms[0].hand.getWorldPosition(hand);
@@ -679,7 +781,7 @@ function showDone() {
   const S = G.stats;
   $('done-planet').textContent = G.L.name;
   $('done-nuts').textContent = S.nuts.toLocaleString('sv-SE');
-  $('done-crates').textContent = `${S.crates} / ${S.total}`;
+  $('done-crates').textContent = `${S.crates} / ${S.total}`; $('done-foes').textContent = `${S.foes} / ${S.foesTotal}`;
   $('done-gear').textContent = S.gear ? 'Hittad' : 'Inte hittad';
   $('done-time').textContent = fmtTime(S.time);
   $('btn-next').style.display = G.i < LEVELS.length - 1 ? '' : 'none';
@@ -701,11 +803,13 @@ $('btn-resume').addEventListener('click', () => pause(false));
 $('btn-restart').addEventListener('click', () => { pause(false); G.fade = 1; });
 $('btn-quit').addEventListener('click', showMap);
 $('btn-sound').addEventListener('click', () => { audio.start(); $('btn-sound').textContent = audio.toggle() ? 'Ljud: på' : 'Ljud: av'; });
-$('btn-gfx').textContent = progress.settings.quality === 'high' ? 'Grafik: hög' : 'Grafik: låg';
+gfxLabel();
 $('btn-gfx').addEventListener('click', () => {
-  progress.settings.quality = progress.settings.quality === 'high' ? 'low' : 'high'; save();
-  $('btn-gfx').textContent = progress.settings.quality === 'high' ? 'Grafik: hög' : 'Grafik: låg';
+  const steps = ['auto', 4, 3, 2, 1, 0], s = progress.settings; s.gfx = steps[(steps.indexOf(s.gfx) + 1) % steps.length];
+  if (s.gfx === 'auto') { auto.failed.clear(); auto.locked = false; auto.useless = 0; }
+  setLevel(s.gfx === 'auto' ? level : s.gfx); save();
 });
+if (isSoftware(GPU) && !TEST) $('nogpu').hidden = false;
 $('btn-unlock').addEventListener('click', () => { progress.unlocked = LEVELS.length; save(); buildMap(); focusButtons(); });
 $('btn-back').addEventListener('click', () => { mode = 'title'; show('title'); });
 $('pause-btn').addEventListener('click', () => pause(true));
@@ -757,12 +861,16 @@ function frame() {
     else menuNav(inp);
     if (G) update(dt, noInput); else titleSpin(dt);
   }
+  const now = performance.now(), ms = now - (frame.last ?? now); frame.last = now;
+  if (!TEST && !document.hidden) { const n = auto.frame(ms); if (n !== null && progress.settings.gfx === 'auto') setLevel(n); if (mode === 'pause') perfLine(); }
+  frame.n = (frame.n || 0) + 1; if (frame.n % Q.every === 0) renderer.shadowMap.needsUpdate = true;
   render();
   if (!TEST) requestAnimationFrame(frame);
 }
 function render() {
   const scene = G ? G.scene : titleScene;
-  if (progress.settings.quality === 'high') { renderPass.scene = scene; composer.render(); }
+  if (TEST) renderer.shadowMap.needsUpdate = true;
+  if (Q.post) { renderPass.scene = scene; composer.render(); }
   else renderer.render(scene, camera);
 }
 
@@ -770,7 +878,8 @@ function render() {
 const titleScene = new THREE.Scene();
 {
   const L = LEVELS[0];
-  const b = new Builder(titleScene, L, tex, 5);
+  setSkyLight(L);
+  const b = new Builder(titleScene, L, tex, 5, 'low');
   b.start(14, 12).ground(10, 8).corner(60, 5).ground(8, 7);
   b.finish();
   const TY = b.areas[0].y;
@@ -786,7 +895,7 @@ const titleScene = new THREE.Scene();
   const s = new THREE.DirectionalLight(L.sun.color, L.sun.intensity); s.position.set(-10, TY + 22, 2); s.target.position.set(0, TY, 14); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 }); s.shadow.normalBias = 0.05; titleScene.add(s, s.target);
   const h2 = makeHero(); h2.root.position.set(0.6, TY, 14.5); h2.root.rotation.y = Math.PI * 0.85; titleScene.add(h2.root);
   const d2 = makeDot(); d2.root.position.set(1.5, TY + 1.6, 14.7); titleScene.add(d2.root);
-  titleScene.userData = { h2, d2, sky, live: b.live, TY };
+  titleScene.userData = { h2, d2, sky, live: b.live, lod: b.lod, TY };
 }
 let titleT = 0;
 function titleSpin(dt) {
@@ -798,6 +907,7 @@ function titleSpin(dt) {
   camera.position.set(at.x + Math.sin(a) * 4.4, TY + 1.05 + Math.sin(titleT * 0.23) * 0.2, at.z + Math.cos(a) * 4.4);
   camera.lookAt(new THREE.Vector3(at.x, TY + 1.15, at.z).addScaledVector(side, -1.35 * wide));
   for (const l of live) l.update(dt);
+  titleScene.userData.lod.update(dt, camera.position, Q.full, Q.reach);
   sky.position.copy(camera.position); sky.material.uniforms.time.value = titleT;
   animateHero(h2, { vel: new THREE.Vector3(), grounded: true, state: 'normal', attackT: 0, flipT: 0, yaw: 0 }, dt);
   animateDot(d2, h2, { pos: h2.root.position, vel: new THREE.Vector3(), yaw: h2.root.rotation.y, state: 'normal', gliding: false, attackT: 0 }, dt);
@@ -807,7 +917,7 @@ show('title');
 if (!TEST) requestAnimationFrame(frame);
 
 // Hooks for automated tests: drive the game frame by frame.
-window.__game = { renderer,
+window.__game = { renderer, composer, auto, setLevel, get level() { return level; }, set peaceful(v) { PEACE = v; if (G) G.peaceful = v; }, hurtHero, get Q() { return Q; }, AutoLevel,
   LEVELS, player, get G() { return G; }, P,
   load(i) { loadLevel(i); mode = 'play'; show('hud'); return G.out.crates.length; },
   step(frames = 1, inp = {}, dt = 1 / 60) { for (let i = 0; i < frames; i++) update(dt, { ...noInput, ...inp }); },
@@ -816,7 +926,7 @@ window.__game = { renderer,
   warnings(i) { const sc = new THREE.Scene(); const b = new Builder(sc, LEVELS[i], tex, LEVELS[i].seed); LEVELS[i].script(b); extendLevel(b, LEVELS[i]); b.finish(); dispose(sc); return { warnings: b.warnings, route: b.route.length, crates: b.out.crates.length, gear: !!b.out.gear, goal: !!b.out.goal, length: Math.round(b.mainLength), checkpoints: b.out.checkpoints.length }; },
   setCam(eye, target) { focus.value.w = 0; camera.position.set(...eye); camera.lookAt(...target); G.sky.position.copy(camera.position); },
   showMap, mode: () => mode, cam,
-  async bot(i, kinds, trace) { const m = await import('./bot.js'); return m.runBot(window.__game, i, kinds, trace); },
+  async bot(i, kinds, trace) { const m = await import('./bot.js'); PEACE = true; try { return await m.runBot(window.__game, i, kinds, trace); } finally { PEACE = false; } },
   // A map from straight above, with everything a map needs to mark. For the planet guide.
   hero, dot,
   mapView(i, px) {
@@ -830,7 +940,8 @@ window.__game = { renderer,
     const fog = G2.scene.fog; G2.scene.fog = null; hero.root.visible = false; dot.root.visible = false;
     G2.sun.position.set(cx + 300, 900, cz + 200); G2.sun.target.position.set(cx, 0, cz);
     Object.assign(G2.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 100, far: 2500 }); G2.sun.shadow.camera.updateProjectionMatrix();
-    renderer.setSize(px, px, false); composer.setSize(px, px);
+    G2.lod.update(0, new THREE.Vector3(cx, 0, cz), 1e9, Infinity, true); G2.lod.cells.forEach((c) => { c.m.castShadow = c.cast; c.m.receiveShadow = c.receive; }); for (const o of [...G2.crates, ...G2.nuts]) o.mesh.visible = true;
+    renderer.setPixelRatio(1); composer.setPixelRatio(1); renderer.setSize(px, px, false); composer.setSize(px, px); renderer.shadowMap.needsUpdate = true;
     G2.sky.visible = false;
     // over a void, show the fog colour, dimmed, instead of black
     const bg = G2.scene.background;
@@ -853,5 +964,5 @@ window.__game = { renderer,
       length: Math.round(G2.route.reduce((s2, r, k) => (k ? s2 + r.p.distanceTo(G2.route[k - 1].p) : 0), 0)),
     };
   },
-  async full(i) { const m = await import('./bot.js'); return m.runFull(window.__game, i); },
+  async full(i) { const m = await import('./bot.js'); PEACE = true; try { return await m.runFull(window.__game, i); } finally { PEACE = false; } },
 };

@@ -146,6 +146,31 @@ Rörelserna är gjorda utan förlaga: vi har bara sett stillbilder ur spelen, in
 
 Båda är egna figurer. Ratchet och Clank tillhör Insomniac Games och finns inte med.
 
+## Fienderna
+
+Tre sorter, alla påhittade här (`js/enemies.js`). Var och en gör en sak och visar i god tid att den tänker göra
+det: den hoppar till med ett utropstecken, tar sats synligt, gör sin attack och är sedan öppen en stund.
+
+- De håller sig till den markbit där de står. De stannar vid kanter, lådor och väggar.
+- De placeras efter lådorna, en bit från starten, kontrollpunkterna, ringarna och målet, med minst fjorton
+  meter mellan sig.
+- Kropparna rör sig med fjädrar. En träff trycker ihop dem, och nycklar, antenner, lock och vingar släpar efter.
+- Nilo kastas bakåt av en träff, blinkar och går inte att träffa igen på en och en halv sekund.
+
+## Att det ska gå lätt att köra
+
+Det tyngsta var inte webbläsaren utan arbetet per bildpunkt. Det här gjorde mest skillnad:
+
+- **Kantutjämningen.** Flersampling (MSAA) kostade mer än allt annat ihop. Nu finns den bara på högsta nivån. De andra
+  jämnar kanterna i efterhand.
+- **Från nära till långt bort.** Marken är delad i rutor som ritas i ordning, så att dolda bildpunkter aldrig färgas.
+  Himlen ritas sist.
+- **Enklare ljus på avstånd.** Rutor långt bort får ett enklare material som ser nästan likadant ut.
+- **Inga riktiga lampor.** Kontrollpunkternas lampor räknades på varje bildpunkt även när de var släckta. Nu är de glorior.
+- **Bildpunkterna har ett tak** för varje nivå, och skuggorna ritas om varannan bild utom på högsta nivån.
+
+I mätningar utan grafikkort på tre planeter (Vindhem, Aurelia och Neonia), i samma upplösning, tar nivån hög ungefär en fjärdedel till en tredjedel av tiden det tog förut.
+
 ## Rörelse
 
 | | Värde |

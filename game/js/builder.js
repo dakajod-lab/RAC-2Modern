@@ -2,7 +2,7 @@
 // moving platforms, rails, zip rings, crates. Checks every jump against what the hero can do.
 import * as THREE from 'three';
 import { fwd, right, rng, mat, fbm } from './util.js';
-import { Batch, makeMaterials } from './batch.js';
+import { Batch, makeMaterials, seeThrough } from './batch.js';
 import { World, makeMover, makeRail } from './world.js';
 import { islandGeo, island, slab, geo, roundBox } from './props.js';
 import { paint } from './batch.js';
@@ -13,6 +13,7 @@ import { spikes, rockColumn } from './kit.js';
 import { buildCity } from './city.js';
 import { grandPieces } from './grand.js';
 import { setLow } from './wonders.js';
+import { Lod, splitByPlace } from './lod.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -48,7 +49,7 @@ export class Builder {
     this.deco = rng(seed * 7 + 3); // for decoration that must not change where the crates end up
     this.windmills = [];
     this.capsules = [];
-    this.live = []; // things that move on their own
+    this.live = []; this.lod = new Lod(seeThrough); // things that move on their own
     this.pillars = []; // rock pieces and metal decks, which get something to stand on in finish()
     this.piers = [];
     this._w = 6;
@@ -122,7 +123,7 @@ export class Builder {
     } else if (this.organic) {
       if (opts.round) {
         const r = w / 2;
-        island(this.B, c.x, y, c.z, r, depth, this.pal, this.seg++, this.rnd);
+        island(this.B, c.x, y + ((this.seg * 0.618) % 1) * 0.024, c.z, r, depth, this.pal, this.seg++, this.rnd);
         this.pillars.push([c.x, c.z, r, y]);
         this.world.cyl(c.x, c.z, r * 0.96, y - depth, y);
       } else {
@@ -133,7 +134,7 @@ export class Builder {
           const along = r + (len - 2 * r) * t;
           const q = this.p.clone().addScaledVector(this.F(), along);
           const rr = r * (n > 1 ? 1.08 : 1);
-          island(this.B, q.x, y, q.z, rr, depth * (0.8 + this.rnd() * 0.4), this.pal, this.seg++, this.rnd);
+          island(this.B, q.x, y + ((this.seg * 0.618) % 1) * 0.024, q.z, rr, depth * (0.8 + this.rnd() * 0.4), this.pal, this.seg++, this.rnd);
           this.world.cyl(q.x, q.z, rr * 0.95, y - depth, y);
           this.pillars.push([q.x, q.z, rr, y]);
         }
@@ -648,7 +649,7 @@ export class Builder {
     else {
       // The land around the route.
       this.terrain = makeTerrain(this, this.quality);
-      this.scene.add(this.terrain.mesh);
+      for (const cell of splitByPlace(this.terrain.mesh.geometry)) this.lod.add(this.scene, cell, this.terrain.mesh.material, { cast: this.terrain.mesh.castShadow });
       this.world.setTerrain(this.terrain, this.areas);
       this.supports();
     }
@@ -679,7 +680,7 @@ export class Builder {
     b.vista(this, box, rnd);
     this.B.far = false;
     this.noSolid = false;
-    this.B.build(this.scene);
+    this.B.build(this.scene, this.lod);
     for (const l of this.live) if (l.build) l.build();
     return this;
   }

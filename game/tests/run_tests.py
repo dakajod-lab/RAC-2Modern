@@ -3,7 +3,8 @@
 For every planet: the script builds without a jump that is too far, a bot plays every jump,
 rail, zip ring, bounce pad and moving platform with the game's own physics, and a second bot plays
 the whole main route from the ship to the portal and times it. Then it checks crates, the star
-gear, checkpoints, falling and the goal on the first planet.
+gear, checkpoints, falling and the goal on the first planet, the enemies on every planet, and the
+automatic graphics level.
 
     python game/tests/run_tests.py            # uses Chrome at CHROME or /usr/bin/google-chrome
 """
@@ -51,6 +52,50 @@ FUNCTIONS = """(() => {
   return out;
 })()"""
 
+# Enemies: every planet has some, none ever leaves its piece of ground, each kind can hurt the hero
+# and be beaten, and four hits send the hero back to the checkpoint with all hearts.
+ENEMIES = """(i) => {
+  const g = window.__game; g.load(i); const V = g.player.pos.constructor, G = g.G, P = g.player, W = G.world;
+  let strayed = 0, hits = 0; const list = [...G.enemies.list];
+  for (const e of list) {
+    let p = null;
+    for (let k = 0; k < 24 && !p; k++) { const a = k * 2.4, r = 1.6 + (k % 4) * 0.5, x = e.home.x + Math.sin(a) * r, z = e.home.z + Math.cos(a) * r, gr = W.ground(x, z, e.floorY + 0.5, 0); if (Math.abs(gr[0] - e.floorY) < 0.1 && !(gr[1] && gr[1].crate)) p = new V(x, e.floorY + 0.02, z); }
+    if (!p) continue; let hit = false; P.place(p, 0); G.safe = 0;
+    for (let k = 0; k < 840 && !hit; k++) {
+      g.step(1, {}); hit = G.hp < 4; const y = W.ground(e.pos.x, e.pos.z, e.floorY + 1, 0)[0];
+      if (![e.pos.x, e.pos.y, e.pos.z].every(isFinite) || (e.kind !== 'surran' && !e.dead && Math.abs(y - e.floorY) > 0.4)) strayed++;
+    }
+    if (hit) hits++; G.hp = 4; G.fade = 0;
+  }
+  return { count: list.length, hits, strayed };
+}"""
+FIGHT = """(() => {
+  const g = window.__game, out = {}; g.load(2); const V = g.player.pos.constructor, G = g.G, P = g.player, E = G.enemies, a = E.list[0].area, c = new V(a.cx, a.y, a.cz);
+  for (const e of E.list) { e.dead = true; } E.list.length = 0;
+  const fresh = (kind) => { for (const e of E.list) e.dead = true; E.list.length = 0; const e = E.add(kind, c.clone(), a, 0); e.cool = 99; return e; };
+  for (const kind of ['skramla', 'studsis', 'surran']) {
+    const e = fresh(kind); const n = G.stats.foes; if (kind === 'surran') { e.pos.y = e.floorY + 0.42; E.set(e, 'stuck', 99); }
+    for (let k = 0; k < 3 && !e.dead; k++) { P.place(new V(e.pos.x, a.y + 0.01, e.pos.z - 1.1), 0); G.safe = 9; g.step(4, {}); g.step(1, { attackPressed: true }); g.step(45, {}); }
+    out['hammerBeats_' + kind] = e.dead && G.stats.foes === n + 1;
+  }
+  let e = fresh('skramla'); P.place(new V(c.x, a.y + 3.2, c.z), 0); g.step(1, { attackPressed: true }); g.step(60, {}); out.slamBeats = e.dead;
+  e = fresh('skramla'); P.place(new V(c.x, a.y + 2.2, c.z), 0); let up = false; for (let k = 0; k < 60; k++) { g.step(1, {}); up = up || P.vel.y > 6; } out.stompBeatsAndBounces = e.dead && up;
+  fresh('skramla').cool = 99; P.respawn.copy(c); G.hp = 4;
+  for (let k = 0; k < 3; k++) { G.safe = 0; g.hurtHero(c); g.step(40, {}); } out.losesHearts = G.hp === 1;
+  G.safe = 0; g.hurtHero(c); g.step(120, {}); out.backWithAllHearts = G.hp === 4 && P.pos.distanceTo(c) < 1.5;
+  G.safe = 0; g.hurtHero(c); g.hurtHero(c); out.safeAfterHit = G.hp === 3;
+  return out;
+})()"""
+# The automatic graphics level, played against pretend computers: milliseconds per frame per level.
+AUTO = """(() => {
+  const run = (start, ms, frames = 6000) => { const a = new window.__game.AutoLevel(start); for (let i = 0; i < frames; i++) a.frame(ms[a.level]); return a.level; };
+  return {
+    slowGoesDown: run(3, [9, 15, 26, 44, 80]) === 1, verySlowGoesToLowest: run(3, [20, 45, 80, 120, 200]) === 0,
+    fastGoesUp: run(2, [16.7, 16.7, 16.7, 16.7, 16.7]) === 4, staysWhereItFits: run(3, [16.7, 16.7, 16.7, 16.7, 40]) === 3,
+    keepsQualityIfItDoesNotHelp: run(3, [33, 33, 33, 33, 33]) >= 3,
+  };
+})()"""
+
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -95,6 +140,16 @@ def main():
             print(f"    {k}: {'ok' if v else 'FAILED'}")
             if not v:
                 failures.append(f"function {k}")
+        for i in range(count):
+            r = page.evaluate(ENEMIES, i)
+            print(f"    enemies on planet {i + 1}: {r['count']}, {r['hits']} landed a hit, {r['strayed']} strayed")
+            if r["count"] < 5 or r["strayed"] or r["hits"] < r["count"] * 0.6:
+                failures.append(f"enemies on planet {i + 1}: {r}")
+        for script in (FIGHT, AUTO):
+            for k, v in page.evaluate(script).items():
+                print(f"    {k}: {'ok' if v else 'FAILED'}")
+                if not v:
+                    failures.append(f"function {k}")
         failures += [f"page error: {e}" for e in errors]
         browser.close()
     server.shutdown()

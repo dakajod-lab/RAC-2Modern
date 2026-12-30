@@ -351,6 +351,10 @@ export function animateHero(rig, p, dt) {
     }
   }
   if (rig.skid > 0 && p.grounded) { rig.skid -= dt; rate = 24; o.hp = -0.3; o.tp = 0.24; o.hy = 0.58; feet = [{ z: 0.3, y: 0, p: -0.25 }, { z: -0.02, y: 0, p: 0.1 }]; armL = [-0.8, 0.9, 0, 0.5]; armR = [0.8, 0.9, 0, 0.4]; }
+  if (p.hurtT > 0) { // knocked back: head thrown, arms and legs flung forward
+    const k = clamp(p.hurtT / 0.42, 0, 1); rate = 26; o = { ...o, hy: 0.72, hp: -0.55 * k, tp: -0.3 * k, ap: 0.55 * k, hr: 0.12 * k }; feet = [{ z: 0.3 * k, y: 0.2 * k, p: -0.3 }, { z: 0.16 * k, y: 0.3 * k, p: 0.1 }];
+    armL = [-1.7, 0.9, 0, 0.3]; armR = [-1.3, 1.1, 0, 0.3]; open = 1; wide = 0.8; mood = 1; tailUp = 1.2;
+  }
   // the landing: knees take it up, one hand towards the ground after a long drop
   if (rig.landT < 0.34 && p.grounded && p.state === 'normal') {
     const k = (1 - rig.landT / 0.34) ** 1.5 * clamp((rig.hard - 5) / 16, 0, 1) * (1 - run * 0.55); rate = 30;

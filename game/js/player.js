@@ -31,20 +31,21 @@ export class Player {
     this.respawn = new THREE.Vector3();
     this.respawnYaw = 0;
     this.gravityScale = 1;
-    this.airTime = 0;
+    this.airTime = 0; this.hurtT = 0; this.alive = true;
     this.lastSafe = new THREE.Vector3();
   }
 
   place(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw;
     this.state = 'normal'; this.rail = null; this.zip = null; this.jumps = 0;
-    this.grounded = false; this.groundC = null; this.gliding = false; this.groundY = p.y;
+    this.grounded = false; this.groundC = null; this.gliding = false; this.groundY = p.y; this.hurtT = 0;
   }
 
   emit(name, data) { this.events.push({ name, data }); }
 
   update(dt, inp, camYaw, world) {
     const g = P.grav * this.gravityScale;
+    if (this.hurtT > 0) { this.hurtT -= dt; inp = { ...inp, moveX: 0, moveY: 0, jumpPressed: false, attackPressed: false, zipPressed: false }; } // knocked back
     this.buffer = inp.jumpPressed ? 0.13 : Math.max(0, this.buffer - dt);
     this.jumpHeld = inp.jumpHeld ? this.jumpHeld + dt : 0;
     if (this.comboT > 0) this.comboT -= dt; else this.combo = 0;

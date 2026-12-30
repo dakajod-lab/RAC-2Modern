@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from './addons/BufferGeometryUtils.js';
 import { rng, mat as xf } from './util.js';
 import { ball, ballLo } from './kit.js';
-import { mergeByPlace } from './batch.js';
+import { mergeByPlace, cheapen } from './lod.js';
 import { FACADES, porcelain, radio } from './citystyles.js';
 
 const LOT = 36;        // size of a city block, street included
@@ -136,7 +136,7 @@ export function buildCity(b) {
   const group = new THREE.Group();
   const addMerged = (list, m, shadow = true) => {
     if (!list.length) return;
-for (const g of mergeByPlace(list)) { const mesh = new THREE.Mesh(g, m); mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; group.add(mesh); }
+for (const cell of mergeByPlace(list)) b.lod.add(group, cell, m, { cast: shadow });
   };
   lists.forEach((l, k) => addMerged(l, facs[k].material));
   addMerged(gloss, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: china ? 0.2 : 0.42, side: THREE.DoubleSide }));
@@ -173,10 +173,10 @@ for (const g of mergeByPlace(list)) { const mesh = new THREE.Mesh(g, m); mesh.ca
     const n = Math.round(lane.len / (lowQ ? 100 : 80) * (0.7 + R() * 0.6));
     for (let i = 0; i < n; i++) cars.push({ lane, s: R() * lane.len, v: (R() < 0.5 ? -1 : 1) * (14 + R() * 14), off: (R() < 0.5 ? -1 : 1) * 1.8 });
   }
-  const carMesh = new THREE.InstancedMesh(carGeo, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: model.metal, roughness: model.rough }), Math.max(1, cars.length));
+  const carMesh = new THREE.InstancedMesh(carGeo, cheapen(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: model.metal, roughness: model.rough })), Math.max(1, cars.length));
   const lightMesh = new THREE.InstancedMesh(lightGeo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), Math.max(1, cars.length));
   if (cars.length) carMesh.setColorAt(0, new THREE.Color(0xffffff));
-  carMesh.frustumCulled = false; lightMesh.frustumCulled = false; carMesh.castShadow = true;
+  carMesh.frustumCulled = false; lightMesh.frustumCulled = false; carMesh.castShadow = false;
   b.scene.add(carMesh); b.scene.add(lightMesh);
 
   // A grav-train on a track across the city.
@@ -194,7 +194,7 @@ for (const g of mergeByPlace(list)) { const mesh = new THREE.Mesh(g, m); mesh.ca
     put(track, tone(G.box, 0x4a4450), a.x + d.x * len / 2, y - 2.0, a.z + d.z * len / 2, 0, alongX ? Math.PI / 2 : 0, 0, 1.6, 0.8, len);
     put(track, tone(G.box, look.metal), a.x + d.x * len / 2, y - 1.58, a.z + d.z * len / 2, 0, alongX ? Math.PI / 2 : 0, 0, 0.4, 0.1, len);
     for (let s = 20; s < len; s += 60) put(track, tone(G.cyl, 0x4a4450), a.x + d.x * s, (y - 2.4 + base) / 2, a.z + d.z * s, 0, 0, 0, 0.9, y - 2.4 - base, 0.9);
-    const tm = new THREE.Mesh(mergeGeometries(track), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.35 }));
+    const tm = new THREE.Mesh(mergeGeometries(track), cheapen(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.35 })));
     tm.matrixAutoUpdate = false; tm.updateMatrix(); b.scene.add(tm);
     const train = new THREE.Group();
     for (let k = 0; k < 5; k++) { const car = look.trainCar(k); car.position.z = k * look.gap; train.add(car); }

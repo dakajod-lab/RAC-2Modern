@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from './addons/BufferGeometryUtils.js';
 import { fbm, mat, rng } from './util.js';
 import { paint, seeThrough } from './batch.js';
+import { cheapen } from './lod.js';
 import { geo } from './props.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -40,7 +41,7 @@ export class Turners {
   }
   update(dt) { if (!this.m) return; const r = new THREE.Matrix4(), o = new THREE.Matrix4(); this.list.forEach((q, i) => { q.a += q.speed * dt; this.m.setMatrixAt(i, o.multiplyMatrices(q.matrix, r.makeRotationZ(q.a))); }); this.m.instanceMatrix.needsUpdate = true; }
 }
-const vmat = (o = {}) => seeThrough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, ...o }));
+const vmat = (o = {}) => cheapen(seeThrough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, ...o })), seeThrough);
 const live = (b, key, make) => { b.liveKeys ||= {}; if (!b.liveKeys[key]) { b.liveKeys[key] = make(); b.live.push(b.liveKeys[key]); } return b.liveKeys[key]; };
 
 // Eight folded petals around a knob, like a paper windmill.
@@ -268,7 +269,7 @@ export function jellyfish(b, list) {
     transformed.xz *= 1.0 + ju * (0.13 - 0.05 * position.y); transformed.y += -ju * 0.09 * max(position.y, 0.0);
     transformed.x += sin(jt * 1.3 + jp + position.y * 1.1) * jd * 0.16; transformed.z += cos(jt * 1.1 + jp + position.y * 1.3) * jd * 0.14;`); };
   m.customProgramCacheKey = () => 'jelly'; seeThrough(m);
-  const mesh = new THREE.InstancedMesh(g, m, list.length), c = new THREE.Color(), M = new THREE.Matrix4(); mesh.frustumCulled = false; mesh.castShadow = true; list.forEach((q, i) => mesh.setColorAt(i, c.set(q.color))); b.scene.add(mesh);
+  const mesh = new THREE.InstancedMesh(g, cheapen(m, seeThrough), list.length), c = new THREE.Color(), M = new THREE.Matrix4(); mesh.frustumCulled = false; mesh.castShadow = true; list.forEach((q, i) => mesh.setColorAt(i, c.set(q.color))); b.scene.add(mesh);
   const update = (dt) => { time.value += dt; const t = time.value; list.forEach((q, i) => { mesh.setMatrixAt(i, M.copy(mat([q.x + Math.sin(t * 0.08 + i) * 6, q.y + Math.sin(t * 0.8 + i * 1.7) * 0.7 * q.s, q.z + Math.cos(t * 0.07 + i * 2) * 6], [Math.sin(t * 0.3 + i) * 0.15, i, Math.cos(t * 0.27 + i) * 0.15], q.s))); }); mesh.instanceMatrix.needsUpdate = true; }; update(0);
   b.live.push({ update });
 }
@@ -278,7 +279,7 @@ export function shoals(b, list) {
   const g = mergeGeometries([paint(body, (c, x, y, z) => { const s = Math.abs(((z + 1) * 2.4) % 1 - 0.5) < 0.17 ? 1 : 0.62; c.setRGB(1, s === 1 ? 0.96 : 0.62, s === 1 ? 0.88 : 0.42); if (z > 0.62 && y > 0.02 && y < 0.17) c.setRGB(0.08, 0.06, 0.1); }), paint(tail, (c) => c.setRGB(1, 0.75, 0.5))]);
   const time = { value: 0 }, m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.4 }); m.onBeforeCompile = (sh) => { sh.uniforms.jt = time; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float jt;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += sin(jt * 9.0 + float(gl_InstanceID) * 2.1 - position.z * 2.2) * (0.6 - position.z) * 0.16;'); }; m.customProgramCacheKey = () => 'shoal'; seeThrough(m);
   const fish = []; for (const q of list) for (let i = 0; i < q.n; i++) { const a = i * 2.4, r = Math.sqrt(i / q.n) * q.w; fish.push({ q, a: Math.cos(a) * r, h: Math.sin(a) * r * 0.55, l: ((i * 7) % 13) / 13 * 0.34, s: q.s * (0.75 + (i % 5) * 0.1) }); }
-  const mesh = new THREE.InstancedMesh(g, m, fish.length), c = new THREE.Color(), M = new THREE.Matrix4(); mesh.frustumCulled = false; fish.forEach((f, i) => mesh.setColorAt(i, c.set(f.q.color))); b.scene.add(mesh);
+  const mesh = new THREE.InstancedMesh(g, cheapen(m, seeThrough), fish.length), c = new THREE.Color(), M = new THREE.Matrix4(); mesh.frustumCulled = false; fish.forEach((f, i) => mesh.setColorAt(i, c.set(f.q.color))); b.scene.add(mesh);
   const P = (q, u) => [q.x + Math.cos(u) * q.rx, q.y + Math.sin(u * 2 + q.x) * q.up, q.z + Math.sin(u) * q.rz];
   const update = (dt) => { time.value += dt; fish.forEach((f, i) => { const q = f.q, u = (time.value * q.v) / Math.max(q.rx, q.rz) - f.l * q.w / 6 + q.x, p = P(q, u), n = P(q, u + 0.02), yaw = Math.atan2(n[0] - p[0], n[2] - p[2]), pitch = -Math.atan2(n[1] - p[1], Math.hypot(n[0] - p[0], n[2] - p[2])); mesh.setMatrixAt(i, M.copy(mat([p[0] + Math.cos(yaw) * f.a, p[1] + f.h + Math.sin(time.value * 2 + i) * 0.12, p[2] - Math.sin(yaw) * f.a], [pitch, yaw, 0], f.s))); }); mesh.instanceMatrix.needsUpdate = true; }; update(0);
   b.live.push({ update });
@@ -309,13 +310,13 @@ export function geode(B, x, y, z, s, yaw, rnd, rock = 0x35505a, color = 0xf0a83a
 
 // ---------- Stjärnstationen: the great orrery ----------
 export function orrery(b, x, y, z, s, speed = 0.12) {
-  const root = new THREE.Group(); root.position.set(x, y, z); const brass = new THREE.MeshStandardMaterial({ color: 0xe0a848, metalness: 0.85, roughness: 0.28 }), arms = [];
+  const root = new THREE.Group(); root.position.set(x, y, z); const brass = once('brass', () => cheapen(new THREE.MeshStandardMaterial({ color: 0xe0a848, metalness: 0.85, roughness: 0.28 }))), arms = [];
   const sun = new THREE.Mesh(new THREE.SphereGeometry(1.5 * s, 28, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc860).multiplyScalar(1.7) })); root.add(sun); const ray = new THREE.Mesh(gearGeo(18, false), brass); ray.scale.set(2.1 * s, 2.1 * s, s); ray.rotation.x = Math.PI / 2; root.add(ray);
   const cols = [0xe86a5a, 0x4ab0c8, 0xf2e0b8, 0x9a7ae0, 0x5ac08a];
   for (let i = 0; i < 5; i++) {
     const r = (3.4 + i * 1.9) * s, g = new THREE.Group(); g.rotation.set((i % 2 ? 1 : -1) * 0.1 * i, i * 1.4, 0); root.add(g);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.075 * s, 8, 90), brass); ring.rotation.x = Math.PI / 2; g.add(ring);
-    const sp = new THREE.Group(); g.add(sp); const pr = (0.42 + (i * 37 % 5) * 0.13) * s, pl = new THREE.Mesh(new THREE.SphereGeometry(pr, 20, 14), new THREE.MeshStandardMaterial({ color: cols[i], roughness: 0.45 })); pl.position.x = r; pl.castShadow = true; sp.add(pl);
+    const sp = new THREE.Group(); g.add(sp); const pr = (0.42 + (i * 37 % 5) * 0.13) * s, pl = new THREE.Mesh(new THREE.SphereGeometry(pr, 20, 14), once('planet' + i, () => cheapen(new THREE.MeshStandardMaterial({ color: cols[i], roughness: 0.45 })))); pl.position.x = r; pl.castShadow = true; sp.add(pl);
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * s, 0.09 * s, r, 6).rotateZ(Math.PI / 2).translate(r / 2, 0, 0), brass); sp.add(arm); if (i % 2) { const q = new THREE.Mesh(new THREE.TorusGeometry(pr * 1.7, pr * 0.13, 5, 32), brass); q.position.x = r; q.rotation.x = 1.2; sp.add(q); } if (i === 1 || i === 4) { const mn = new THREE.Mesh(new THREE.SphereGeometry(pr * 0.3, 10, 8), brass); mn.position.set(r + pr * 1.9, pr * 0.4, 0); sp.add(mn); }
     arms.push([sp, speed * 7 / (1.5 + i)]);
   }

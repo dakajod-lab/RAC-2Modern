@@ -6,6 +6,7 @@ import { fbm, mat, rng } from './util.js';
 import { geo, island } from './props.js';
 import { rockColumn } from './kit.js';
 import * as W from './wonders.js';
+import { cheapen } from './lod.js';
 
 const { limb, at, live, Turners, seedBall, rotorGeo, sailGeo, hullGeo, shard, gearGeo, vmat, WIND } = W.parts;
 const pick = (r, a) => a[Math.floor(r() * a.length)];
@@ -129,7 +130,7 @@ function ringGate(b, f, rnd) {
   const R = f.w + 2.8, cy = 4, c = f.A(0, cy, 0), brass = 0xe0a848; for (const [k, t] of [[1, 5], [0.86, 2.6]]) b.B.add(new THREE.TorusGeometry(R * k, 0.06 * t, 8, 72), 'metal', mat(c, [0, f.yaw, 0]), brass);
   for (let i = 0; i < 36; i++) { const a = i / 36 * 6.283, big = i % 3 === 0, r = R * 0.93; b.B.add(geo.box, 'metal', new THREE.Matrix4().multiplyMatrices(mat(c, [0, f.yaw, 0]), mat([Math.cos(a) * r, Math.sin(a) * r, 0], [0, 0, a], [big ? R * 0.13 : R * 0.06, 0.14, 0.24])), big ? 0xf4ecd8 : brass); if (i % 9 === 0) b.B.add(geo.octa, 'glow', new THREE.Matrix4().multiplyMatrices(mat(c, [0, f.yaw, 0]), mat([Math.cos(a) * R * 1.07, Math.sin(a) * R * 1.07, 0], [0, 0, a], 0.5)), 0xffd070); }
   const ball = (r, x) => { const q = new THREE.SphereGeometry(r, 18, 12).translate(x, 0, 0).toNonIndexed(); q.deleteAttribute('uv'); return W.paint(q, (k, px, y, z) => k.setScalar(0.75 + fbm(px * 2 + 40, y * 4 + z + 9, 2) * 0.5)); };
-  for (const [i, [r, v, col]] of [[0.95, 0.22, 0xe86a5a], [0.62, -0.34, 0x4ab0c8], [0.45, 0.5, 0xf2e0b8]].entries()) { const T = new Turners(b.scene, ball(r, R), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 })); T.add(mat(c, [0, f.yaw, 0]), v, col); T.list[0].a = i * 2.1 + 0.6; b.live.push(T); }
+  for (const [i, [r, v, col]] of [[0.95, 0.22, 0xe86a5a], [0.62, -0.34, 0x4ab0c8], [0.45, 0.5, 0xf2e0b8]].entries()) { const T = new Turners(b.scene, ball(r, R), vmat({ roughness: 0.4, side: THREE.FrontSide })); T.add(mat(c, [0, f.yaw, 0]), v, col); T.list[0].a = i * 2.1 + 0.6; b.live.push(T); }
   for (const k of [-1, 1]) { const g = f.foot(k * (R - 0.4), 0); b.B.add(limb([f.A(k * (R - 0.2), g - 1, 0), f.A(k * R * 1.12, Math.min(-1, g * 0.5), 0), f.A(k * R * 0.98, cy - 2, 0)], 0.75, 0.42, { sides: 9, segs: 10 }), 'metal', null, 0x3a4a78); }
 }
 // Rays gliding over the reef in wide circles, flapping slowly.
@@ -137,7 +138,7 @@ function rays(b, rnd) {
   const pos = [], col = [], n = 12, m = 10, P = (u, v) => { const w = Math.abs(u), len = (1 - w) ** 0.8 * 1.5 + 0.12; return [u * 2.6, (1 - w) * 0.22 * Math.sin(v * Math.PI), (0.5 - v) * len * 1.7 - w * w * 0.7]; }; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const u0 = i / n * 2 - 1, u1 = (i + 1) / n * 2 - 1, v0 = j / m, v1 = (j + 1) / m, q = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v0), P(u1, v1), P(u0, v1)], s = ((i * 7 + j * 5) % 11) < 2 ? 1.5 : 1; for (const p of q) { pos.push(...p); col.push(0.25 * s, 0.5 * s, 0.72 * s); } }
   const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wing.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); wing.computeVertexNormals();
   const time = { value: 0 }, M = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, side: THREE.DoubleSide }); M.onBeforeCompile = (sh) => { sh.uniforms.jt = time; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float jt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat fl = abs(position.x) / 2.6; transformed.y += sin(jt * 1.5 + float(gl_InstanceID) * 1.9 - fl * 1.4) * fl * fl * 1.3;'); }; M.customProgramCacheKey = () => 'ray';
-  const list = b.route.filter((_, i) => i % 14 === 7).map((r) => ({ x: r.p.x, y: r.p.y + 11 + rnd() * 8, z: r.p.z, r: 24 + rnd() * 26, v: (rnd() < 0.5 ? -1 : 1) * (0.1 + rnd() * 0.06), a: rnd() * 6, s: 1.6 + rnd() * 1.4 })), mesh = new THREE.InstancedMesh(wing, M, Math.max(1, list.length)); mesh.count = list.length; mesh.frustumCulled = false; mesh.castShadow = true; b.scene.add(mesh);
+  const list = b.route.filter((_, i) => i % 14 === 7).map((r) => ({ x: r.p.x, y: r.p.y + 11 + rnd() * 8, z: r.p.z, r: 24 + rnd() * 26, v: (rnd() < 0.5 ? -1 : 1) * (0.1 + rnd() * 0.06), a: rnd() * 6, s: 1.6 + rnd() * 1.4 })), mesh = new THREE.InstancedMesh(wing, cheapen(M), Math.max(1, list.length)); mesh.count = list.length; mesh.frustumCulled = false; mesh.castShadow = true; b.scene.add(mesh);
   const update = (dt) => { time.value += dt; list.forEach((q, i) => { q.a += q.v * dt; mesh.setMatrixAt(i, mat([q.x + Math.cos(q.a) * q.r, q.y + Math.sin(q.a * 2) * 2, q.z + Math.sin(q.a) * q.r], [0, Math.atan2(-Math.sin(q.a) * q.v, Math.cos(q.a) * q.v), q.v > 0 ? 0.3 : -0.3], q.s)); }); mesh.instanceMatrix.needsUpdate = true; }; update(0); b.live.push({ update });
 }
 

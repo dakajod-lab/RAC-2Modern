@@ -114,7 +114,7 @@ export function makeSky(L) {
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), m);
-  sky.frustumCulled = false; sky.renderOrder = -10;
+  sky.frustumCulled = false; sky.renderOrder = 10; // last, so only where nothing stands in front
   return sky;
 }
 

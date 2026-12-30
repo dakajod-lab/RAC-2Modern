@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from './addons/BufferGeometryUtils.js';
 import { rng, mat as xf } from './util.js';
 import { Turners } from './wonders.js';
+import { cheapen, setGlow } from './lod.js';
 
 export const TILE = 14;       // one facade texture covers 14 x 14 metres: 8 window columns, 4 storeys
 const S = 512;
@@ -262,7 +263,7 @@ export function radio(c) {
   // A record player for a roof: the record really turns.
   const recordGeo = (() => { const pos = [], col = [], rs = [0.03, 0.12, 0.3, 0.34, 0.5, 0.52, 0.72, 0.74, 0.95, 1.0], n = 40; for (let i = 0; i < rs.length - 1; i++) for (let j = 0; j < n; j++) { const a = j / n * 6.283, e = (j + 1) / n * 6.283, p = (r, q) => [Math.cos(q) * r, Math.sin(q) * r, 0]; pos.push(...p(rs[i], a), ...p(rs[i + 1], a), ...p(rs[i + 1], e), ...p(rs[i], a), ...p(rs[i + 1], e), ...p(rs[i], e)); const shine = Math.pow(Math.max(0, Math.cos((a - 0.4) * 2)), 14) * 0.22, k = i < 1 ? [0.9, 0.9, 0.9] : i < 2 ? (j % 20 < 10 ? [1, 1, 1] : [0.95, 0.86, 0.66]) : [1, 1, 1].map(() => (i % 2 ? 0.05 : 0.085) + shine); for (let v = 0; v < 6; v++) col.push(i < 2 ? k[0] : -1, k[1], k[2]); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col.map((v, i) => (v === -1 ? col[i + 1] : v)), 3)); g.computeVertexNormals(); return g; })();
-  const records = new Turners(b.scene, recordGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.1 })); b.live.push(records);
+  const records = new Turners(b.scene, recordGeo, cheapen(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.1 }))); b.live.push(records);
   const label = (() => { const l = new THREE.CylinderGeometry(0.3, 0.3, 0.03, 24).rotateX(Math.PI / 2).toNonIndexed(); l.deleteAttribute('uv'); return tone(l, 0xffffff); })(), labels = new Turners(b.scene, label, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })); b.live.push(labels);
   const terrace = (cx, cz, hx, hz, top) => {
     boxAt(cx, cz, hx, hz, base, top - base, pick([3, 1, 0]), pick([WAL, CREAM, TEAL])); const r = Math.min(hx, hz) * 0.8, x = cx - hx * 0.1;
@@ -294,13 +295,13 @@ export function radio(c) {
   const start = () => {
     const pts = [[0.98, 0.3], [0.9, 0.36], [0.84, 0.28], [0.6, 0.17], [0.36, 0.07], [0.32, 0.15], [0.2, 0.24], [0, 0.28]].map(([a, v]) => new THREE.Vector2(a, v)), cg = new THREE.LatheGeometry(pts, lowQ ? 11 : 16).rotateX(Math.PI / 2).toNonIndexed(); cg.deleteAttribute('uv'); cg.computeVertexNormals();
     const p = cg.attributes.position, k = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { const r = (Math.hypot(p.getX(i), p.getY(i)) + Math.hypot(p.getX(i + 1), p.getY(i + 1)) + Math.hypot(p.getX(i + 2), p.getY(i + 2))) / 3; for (let j = 0; j < 9; j += 3) k.set(r < 0.33 ? [0.95, 0.74, 0.4] : r > 0.82 ? [0.04, 0.03, 0.03] : [0.16, 0.1, 0.085], i * 3 + j); } cg.setAttribute('color', new THREE.BufferAttribute(k, 3));
-    coneMesh = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }), Math.max(1, cones.length)); coneMesh.count = cones.length; coneMesh.frustumCulled = false; coneMesh.receiveShadow = true; b.scene.add(coneMesh);
+    coneMesh = new THREE.InstancedMesh(cg, cheapen(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })), Math.max(1, cones.length)); coneMesh.count = cones.length; coneMesh.frustumCulled = false; coneMesh.receiveShadow = true; b.scene.add(coneMesh);
     barMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial(), Math.max(1, bars.length)); barMesh.count = bars.length; barMesh.frustumCulled = false; bars.forEach((q, i) => barMesh.setColorAt(i, new THREE.Color(q.c).multiplyScalar(1.25))); b.scene.add(barMesh);
   };
   // Everything follows the music: lamps breathe, cones push, bars jump. Slow enough to be easy on the eyes.
   const update = (dt) => {
     if (!coneMesh) start(); t += dt; const beat = Math.exp(-3.2 * ((t * bpm / 60 / 2) % 1)), off = Math.exp(-4 * ((t * bpm / 60) % 1));
-    c.facs.forEach((f) => { if (f.material.emissiveMap) f.material.emissiveIntensity = 0.5 + beat * 0.22; }); c.glowMat.color.setScalar(1.5 + beat * 0.7);
+    c.facs.forEach((f) => { if (f.material.emissiveMap) setGlow(f.material, 0.5 + beat * 0.22); }); c.glowMat.color.setScalar(1.5 + beat * 0.7);
     cones.forEach((q, i) => { const o = 0.05 + off * q.r * 0.07; coneMesh.setMatrixAt(i, xf([q.x + Math.sin(q.yaw) * o, q.y, q.z + Math.cos(q.yaw) * o], [0, q.yaw, 0], q.r).multiply(m4.identity())); }); coneMesh.instanceMatrix.needsUpdate = true;
     bars.forEach((q, i) => { const v = 0.25 + 0.5 * Math.abs(Math.sin(t * 1.7 + q.p) * Math.sin(t * 2.9 + q.p * 2.3)) + 0.3 * off * (0.5 + 0.5 * Math.sin(q.p * 9)); barMesh.setMatrixAt(i, m4.makeScale(q.w, q.h * v, q.w).setPosition(q.x, q.y, q.z)); }); barMesh.instanceMatrix.needsUpdate = true;
   };

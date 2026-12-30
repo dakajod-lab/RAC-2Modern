@@ -10,7 +10,8 @@ kugghammare. **Dot** är en svävande lyktrobot med ett öga och en paraplyhatt.
 med skeppet och tar er till portalen i slutet. Längs vägen finns lådor att slå sönder och muttrar att
 samla. På varje planet finns också en gömd **stjärnkugge** på en sidostig.
 
-Spelet har inga fiender och inga vapen än. Det handlar om hopp, plattformar och lådor.
+Det handlar om hopp, plattformar och lådor, med några små fiender på varje planet. Nilo har kugghammaren
+och fyra hjärtan. Tar de slut börjar du om vid senaste kontrollpunkten, med alla hjärtan tillbaka.
 
 Varje planet ligger i ett eget landskap med kullar, platåer, raviner och sjöar. Vägen slingrar
 sig fram som stigar och avsatser längs klippor och över raviner, och varje planet har
@@ -59,6 +60,18 @@ en handkontroll, så klicka eller tryck en gång för att få ljud.
 | 9 | Neonia | En stad av radiorör, högtalare och skivspelare som rör sig i takt | Svävande plattor, långa räls och ringar mellan husen |
 | 10 | Stjärnstationen | Ett planetarium på en asteroid, med planeter på mässingsarmar | Låg gravitation, allt på en gång |
 
+### Fienderna
+
+De är 7 på första planeten och 16 på sista, i varje planets färger. Slå dem, gör ett markslag eller hoppa på dem.
+
+| Fiende | Vad den gör | När den är lätt att ta |
+|---|---|---|
+| **Skramlaren**, ett plåtkryp med uppdragsnyckel | Tar sats och rusar rakt fram | När den krockat eller sprungit färdigt och är yr |
+| **Studsis**, en kruka på en fjäder (från planet 2, tål två slag) | Hoppar närmare och skickar en ring längs marken när den landar. Hoppa över ringen | När den vilar efter hoppet |
+| **Surran**, en flygare med borr (från planet 3) | Siktar och dyker mot dig | När den missat och fastnat i marken |
+
+Besegrade fiender ger muttrar och ibland ett hjärta. Kontrollpunkter ger tillbaka alla hjärtan.
+
 Lådor: **trä** går sönder direkt, **metall** tål två slag, **röda** smäller efter en stund och tar
 med sig lådorna runt omkring, och **guld** ger guldmuttrar.
 
@@ -66,8 +79,7 @@ med sig lådorna runt omkring, och **guld** ger guldmuttrar.
 
 Allt är kod: figurerna, rörelserna, lådorna, husen, växterna, himlen och ljuden. Spelet har inga bild-
 eller modellfiler. Det använder [three.js](https://threejs.org) (r170, MIT-licens, i `js/`) för 3D,
-med glöd, färgjustering och vinjett ovanpå. I pausmenyn kan grafiken ställas på låg, som är
-förvalt på mobiler.
+med glöd, färgjustering och vinjett ovanpå. Grafiken anpassar sig efter datorn.
 
 | Fil | Vad |
 |---|---|
@@ -76,6 +88,8 @@ förvalt på mobiler.
 | `js/city.js`, `js/citystyles.js` | Städerna: var tornen, broarna, tågen och bilarna finns, och hur de ser ut i porslin och i radiodelar |
 | `js/wonders.js` | Varje planets egna saker: maskrosor, snäckhus, kittlar, isvågor, kugghjul, maneter, planetarier |
 | `js/grand.js` | De stora verken och portarna längs vägen |
+| `js/enemies.js` | Fienderna: hur de ser ut, rör sig och beter sig |
+| `js/graphics.js`, `js/lod.js` | Grafiknivåerna, och enklare material för det som är långt bort |
 | `js/nilo.js`, `js/sculpt.js` | Nilo: figuren, pälsen och alla rörelser |
 | `js/kit.js` | Klippor, buskar, gräs och lyktor som flera planeter delar |
 | `js/cards.js` | Målade växter på plana ytor: klängväxter, mossa, blad och gräs |
@@ -93,12 +107,21 @@ förvalt på mobiler.
 
 Designen och vad den bygger på står i [DESIGN.md](DESIGN.md).
 
+## Om det går tungt
+
+Grafiken har fem nivåer och ställer in sig själv: spelet mäter hur snabbt bilderna kommer och går ner eller
+upp tills det flyter. I pausmenyn kan du låsa en nivå, och där står också hur många bilder per sekund du får och
+vilket grafikkort som används. Står det på titelskärmen att webbläsaren inte använder grafikkortet: slå på
+maskinvaruacceleration i webbläsarens inställningar, under System, och starta om den. På en bärbar dator hjälper
+det att ha laddaren i.
+
 ## Tester
 
 `tests/run_tests.py` spelar alla tio planeterna i en Chrome utan fönster. En bot gör varje hopp,
 varje räls, varje ring, varje studsplatta och varje rörlig platta med spelets egen fysik. En andra
 bot spelar hela huvudvägen från skeppet till portalen och tar tid, och testet kräver minst två
-minuter. Sedan testar den lådorna, stjärnkuggen, kontrollpunkterna, fall och målet. Testerna körs på GitHub vid
+minuter. Sedan testar den lådorna, stjärnkuggen, kontrollpunkterna, fall och målet, fienderna på varje planet, och
+den automatiska grafiken mot låtsasdatorer. Testerna körs på GitHub vid
 varje pull request.
 
 ```sh

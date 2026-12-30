@@ -64,6 +64,16 @@ export class Audio {
       case 'zip': this.hiss(0.5, 800, 0.25, 1.5, 3000); this.tone(500, 0.3, 'sine', 0.08, 2); break;
       case 'fall': this.tone(600, 0.6, 'triangle', 0.15, 0.25); break;
       case 'goal': [0, 4, 7, 12, 7, 12, 16, 19].forEach((s, i) => this.tone(392 * 2 ** (s / 12), 0.3, 'square', 0.09, 0, i * 0.11)); break;
+      case 'alert': this.tone(700, 0.1, 'square', 0.08, 1.6); this.tone(1050, 0.12, 'square', 0.07, 1.3, 0.09); break;
+      case 'wind': for (let i = 0; i < 7; i++) this.tone(500 + i * 90, 0.04, 'square', 0.05, 0, i * 0.07); break;
+      case 'bonk': this.tone(180, 0.22, 'triangle', 0.35, 0.5); this.tone(620, 0.3, 'sine', 0.12, 0.7); break;
+      case 'skid': this.hiss(0.3, 1800, 0.14, 2, 700); break;
+      case 'spring': this.tone(160, 0.28, 'triangle', 0.22, 3.4); break;
+      case 'drill': this.tone(180, 0.5, 'sawtooth', 0.06, 3); break;
+      case 'dive': this.tone(1300, 0.45, 'sawtooth', 0.06, 0.4); this.hiss(0.4, 2400, 0.1, 2, 700); break;
+      case 'pop': this.hiss(0.22, 1200, 0.45, 0.8, 300); this.tone(420, 0.2, 'square', 0.1, 0.3); [0, 5, 9].forEach((s, i) => this.tone(700 * 2 ** (s / 12), 0.12, 'triangle', 0.1, 0, 0.06 + i * 0.05)); break;
+      case 'ouch': this.tone(520, 0.22, 'square', 0.12, 0.45); this.hiss(0.12, 500, 0.3, 1); break;
+      case 'heart': [0, 5, 12].forEach((s, i) => this.tone(587 * 2 ** (s / 12), 0.2, 'sine', 0.16, 0, i * 0.06)); break;
       case 'menu': this.tone(880, 0.06, 'square', 0.05); break;
       case 'slam': this.hiss(0.4, 250, 0.6, 0.7, 80); this.tone(80, 0.3, 'triangle', 0.35, 0.5); break;
     }

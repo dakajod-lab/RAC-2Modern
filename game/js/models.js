@@ -1,6 +1,7 @@
 // The characters and gameplay objects: Nilo, Dot, the ship, crates, nuts, the star gear,
 // checkpoints, the goal portal and zip rings. All built from simple shapes.
 import * as THREE from 'three';
+import { seeThrough } from './batch.js';
 import { lerp } from './util.js';
 import { RoundedBoxGeometry } from './addons/RoundedBoxGeometry.js';
 
@@ -200,8 +201,9 @@ export function makeCheckpoint() {
   const lampMat = new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0x222222, roughness: 0.3 });
   const lamp = part(G.sphere, lampMat, [0, 2.35, 0], [0, 0, 0], 0.28, root);
   part(G.torus(0.3, 0.04, 20), std(0xe2b041, { metalness: 0.8, roughness: 0.3 }), [0, 2.35, 0], [Math.PI / 2, 0, 0], 1, root);
-  const light = new THREE.PointLight(0x66ffcc, 0, 8, 2);
-  light.position.set(0, 2.4, 0); root.add(light);
+  // a halo instead of a real light: real lights cost on every pixel of the whole planet
+  const light = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 10), new THREE.MeshBasicMaterial({ color: 0x40c890, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }));
+  light.position.set(0, 2.35, 0); light.visible = false; root.add(light);
   return { root, lampMat, light, active: false };
 }
 
@@ -220,7 +222,6 @@ export function makeGoal(tex) {
   const swirl = new THREE.Mesh(new THREE.CircleGeometry(2.0, 48), new THREE.MeshBasicMaterial({ map: tex.portal, transparent: true, side: THREE.DoubleSide, depthWrite: false, color: 0xaaf6ff }));
   ring.add(swirl);
   for (const s of [-1, 1]) part(G.cyl(0.25, 0.35, 1.6, 12), dark, [2.3 * s, 0.9, 0], [0, 0, 0], 1, root);
-  const light = new THREE.PointLight(0x88eeff, 8, 14, 2); light.position.set(0, 3, 0); root.add(light);
   return { root, ring, swirl };
 }
 
@@ -243,15 +244,12 @@ export function makeRailMesh(rail, color = 0xd8e2ec, glowColor = 0x66e8ff) {
   const glow = new THREE.Mesh(new THREE.TubeGeometry(rail.curve, Math.ceil(rail.length * 2), 0.035, 6, false),
     glowColor === null ? new THREE.MeshStandardMaterial({ color: 0x20242e, roughness: 0.5 }) : new THREE.MeshBasicMaterial({ color: glowColor }));
   glow.position.y = glowColor === null ? -0.2 : -0.09; root.add(glow);
-  const tieMat = new THREE.MeshStandardMaterial({ color: 0x3a4556, metalness: 0.6, roughness: 0.4 });
-  const n = Math.floor(rail.length / 3);
+  const n = Math.floor(rail.length / 3), ties = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.1, 0.22), new THREE.MeshStandardMaterial({ color: 0x3a4556, metalness: 0.6, roughness: 0.4 }), n + 1), M = new THREE.Matrix4();
   for (let i = 0; i <= n; i++) {
-    const tt = i / Math.max(1, n);
-    const p = rail.curve.getPointAt(tt), tan = rail.curve.getTangentAt(tt);
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 0.22), tieMat);
-    tie.position.copy(p).add(new THREE.Vector3(0, -0.16, 0));
-    tie.rotation.y = Math.atan2(tan.x, tan.z);
-    root.add(tie);
+    const tt = i / Math.max(1, n), p = rail.curve.getPointAt(tt), tan = rail.curve.getTangentAt(tt);
+    ties.setMatrixAt(i, M.makeRotationY(Math.atan2(tan.x, tan.z)).setPosition(p.x, p.y - 0.16, p.z));
   }
+  root.add(ties);
+  root.traverse((o) => { if (o.isMesh) seeThrough(o.material); });
   return root;
 }
