@@ -170,6 +170,20 @@ det: den hoppar till med ett utropstecken, tar sats synligt, gör sin attack och
 - Kropparna rör sig med fjädrar. En träff trycker ihop dem, och nycklar, antenner, lock och vingar släpar efter.
 - Nilo kastas bakåt av en träff, blinkar och går inte att träffa igen på en och en halv sekund.
 
+## Vapnen
+
+Fem stycken, alla ritade och namngivna här (`js/weapons.js`). Tre gör det man väntar sig: nära och brett, snabbt, och i en
+båge. De två andra ändrar var saker är:
+
+- **Platsbytaren** gör ett stup till ett vapen. Nilo hoppar ut, skjuter och står tryggt där fienden nyss stod. Fienden hänger
+  kvar en halv sekund, inser läget och faller. Bytet ger Nilo ett nytt dubbelhopp. Finns ingen att byta med kostar det inget.
+- **Bubblaren** är både vapen och verktyg. En fiende i en bubbla är ofarlig och driver sakta bort, gärna ut över en kant. Tre
+  studsar håller en bubbla för, och en tom bubbla kan man lägga i luften för att nå högre.
+
+Man siktar inte själv. Nilo vänder sig mot den närmaste fienden framför sig eller mitt i bilden, om inget står i vägen, och ett
+sikte visar vem det är. Ammunitionen fylls på av sig själv, så att man vågar prova. Hjulet stannar spelet, så att man kan byta
+vapen mitt i ett hopp. Ett tryck strax före att vapnet är klart räknas ändå.
+
 ## Att det ska gå lätt att köra
 
 Det tyngsta var inte webbläsaren utan arbetet per bildpunkt. Det här gjorde mest skillnad:

@@ -21,6 +21,8 @@ import { ShaderPass } from './addons/postprocessing/ShaderPass.js';
 import { makeSky, buildPlanets, setHeightFog, buildRange } from './atmos.js';
 import { makeRain, makeSmoke } from './weather.js';
 import { Enemies } from './enemies.js';
+import { Arsenal, WEAPONS, gunPictures } from './weapons.js';
+import { Wheel } from './wheel.js';
 
 const TEST = new URLSearchParams(location.search).has('test');
 const MOBILE = matchMedia('(pointer: coarse)').matches;
@@ -330,9 +332,10 @@ function loadLevel(i) {
   G.enemies = new Enemies(scene, b, L, i, {
     spark, dust, sound: (n) => audio.play(n), hurt: hurtHero,
     burst(pos, colors) { colors.forEach((c, k) => { debrisMats['foe' + k].color.set(c); debris(pos, 'foe' + k, 4); }); dust(pos, 8, 0xfff4e0); for (let k = 0; k < 8; k++) spark(pos.clone(), k % 2 ? 0xffd34a : 0xffffff, 0.8, 0.5, new THREE.Vector3((Math.random() - 0.5) * 8, Math.random() * 7, (Math.random() - 0.5) * 8)); audio.play('pop'); input.rumble(0.5, 0.4, 120); cam.shake = Math.max(cam.shake, 0.15); },
+    freed(e) { arms.burst(e.bubble, true); },
     drop(pos, n) { G.stats.foes++; spawnLoose(pos, n, false); if (G.hp < MAX_HP && (G.hp === 1 || Math.random() < 0.5)) spawnHeart(pos); hud(); },
   });
-  G.stats.foesTotal = G.enemies.list.length; showHearts();
+  G.stats.foesTotal = G.enemies.list.length; showHearts(); arms.enter(scene, G); if (wheel.on) wheel.close(); gunHud(true);
   dressScene();
   // Build every shader now, so that play doesn't stutter when a material first shows up.
   {
@@ -390,10 +393,10 @@ function spawnHeart(pos) {
 // ---------- the place: buttons, doors, presses and the heart ----------
 const talk = []; let talkT = 0;
 function say(text) { if (text) talk.push(text); }
-function hitSwitches(center, radius) {
+function hitSwitches(center, radius, noHeart = false) {
   const list = G.out.heart ? [...G.out.switches] : G.out.switches;
   for (const s of list) {
-    if (s.done || Math.hypot(s.pos.x - center.x, s.pos.z - center.z) > radius + (s.r || 0.5) || Math.abs(s.pos.y - center.y) > 2) continue;
+    if (s.done || (noHeart && s.heart) || Math.hypot(s.pos.x - center.x, s.pos.z - center.z) > radius + (s.r || 0.5) || Math.abs(s.pos.y - center.y) > 2) continue;
     s.hits++; s.wob = 0.35; cam.shake = Math.max(cam.shake, 0.2); input.rumble(0.7, 0.5, 140);
     for (let i = 0; i < 8; i++) spark(s.pos.clone().add(new THREE.Vector3(0, s.heart ? 1.9 : 1.1, 0)), i % 2 ? 0xffd34a : 0xffffff, 0.8);
     if (s.heart) { const l = s.lamps[s.hits - 1]; if (l) l.material.color.set(0x7ff4a8); }
@@ -487,6 +490,30 @@ function hitCrates(center, radius, how) {
   }
 }
 
+// ---------- weapons ----------
+const arms = new Arsenal(hero, {
+  spark, dust, explode, breakCrate, hitButtons: (p, r) => hitSwitches(p, r, true), sound: (n) => audio.play(n), rumble: (a, b, ms) => input.rumble(a, b, ms), shake: (v) => { cam.shake = Math.max(cam.shake, v); }, note: (t) => toast(t),
+});
+if (arms.get(progress.settings.weapon)) { arms.pick(progress.settings.weapon); arms.out = 0; }
+const pictures = gunPictures(renderer), wheel = new Wheel($('wheel'), pictures, (i) => { if (!wheel.on) return; if (i >= 0) { wheel.show(i); choose(i); } wheel.close(); });
+const canPick = () => G && !G.done && !G.cine && G.fade <= 0;
+function choose(i) { arms.pick(WEAPONS[i].id); audio.play('pick'); progress.settings.weapon = WEAPONS[i].id; save(); gunHud(true); }
+function openWheel() { wheel.open(WEAPONS.indexOf(arms.sel), arms.ammo); input.mouse.moved = 0; audio.play('wheel'); audio.grinding(false); }
+// Everything stands still while the wheel is open. A quick tap changes back to the weapon before.
+function turnWheel(inp) {
+  if (input.usingPad || Math.hypot(inp.moveX, inp.moveY) > 0.45) { if (wheel.aim(inp.moveX, inp.moveY)) audio.play('menu'); }
+  else if (input.mouse.moved > 12) { if (wheel.aim(input.mouse.x / 60, -input.mouse.y / 60)) audio.play('menu'); }
+  if (inp.pickNumber) { choose(inp.pickNumber - 1); wheel.close(); return; }
+  if (inp.wheelHeld) { wheel.held = true; return; }
+  if (!wheel.held) { if (inp.wheelTap) wheel.close(); return; } // opened by touch: stays until something is tapped
+  wheel.held = false; choose(!wheel.moved && performance.now() - wheel.since < 260 ? WEAPONS.indexOf(arms.prev) : wheel.at); wheel.close();
+}
+let lastGun = '';
+function gunHud(force) {
+  const w = arms.sel, n = Math.floor(arms.ammo[w.id]), s = w.id + n; if (s === lastGun && !force) return; if (force || !lastGun.startsWith(w.id)) { $('gun-pic').src = pictures[w.id]; $('gun').style.setProperty('--c', '#' + w.color.toString(16).padStart(6, '0')); }
+  lastGun = s; $('gun-n').textContent = n; $('gun').style.setProperty('--f', n / w.ammo); $('gun').classList.toggle('empty', n < 1);
+}
+
 // ---------- events from the hero ----------
 function handleEvents() {
   for (const e of player.events) {
@@ -557,6 +584,7 @@ function update(dt, inp) {
   updatePlace(dt);
   // enemies, and the hero blinking after a hit
   player.alive = !frozen && G.fade <= 0; G.safe -= dt;
+  arms.update(dt, frozen ? noInput : inp, player, cam.yaw); gunHud();
   if (!G.peaceful) G.enemies.update(Math.min(dt, 0.05), player);
   hero.root.visible = !(G.safe > 0 && G.safe < 1.45 && Math.floor(time * 13) % 2 && G.fade <= 0);
 
@@ -696,7 +724,7 @@ function update(dt, inp) {
   // hero and Dot
   hero.root.position.copy(player.pos);
   hero.root.rotation.y = player.yaw;
-  animateHero(hero, player, dt);
+  animateHero(hero, player, dt); arms.pose(dt, player);
   animateDot(dot, hero, player, dt);
   const [gy] = G.world.ground(player.pos.x, player.pos.z, player.pos.y + 0.1, 0);
   blob.visible = gy > -Infinity && player.pos.y - gy < 25;
@@ -901,8 +929,12 @@ function frame() {
   const inp = input.poll();
   if (input.usingPad !== frame.pad) { frame.pad = input.usingPad; document.body.classList.toggle('pad', input.usingPad); focusButtons(); }
   if (mode === 'play') {
-    if (inp.pausePressed) pause(true);
-    update(dt, inp);
+    if (wheel.on) turnWheel(inp);
+    else {
+      if (inp.pausePressed) pause(true);
+      if (canPick()) { if (inp.wheelPressed || inp.wheelTap) { openWheel(); wheel.held = !!inp.wheelHeld; } else if (inp.pickNumber) choose(inp.pickNumber - 1); else if (inp.scroll) choose((WEAPONS.indexOf(arms.sel) + Math.sign(inp.scroll) + WEAPONS.length) % WEAPONS.length); }
+      if (!wheel.on) update(dt, inp);
+    }
   } else {
     if (mode === 'pause' && inp.pausePressed) pause(false);
     else if (mode === 'title' && (inp.confirm || inp.jumpPressed) && input.usingPad) { showMap(); }
@@ -973,7 +1005,7 @@ window.__game = { renderer, composer, auto, setLevel, get level() { return level
   frame() { frame(); },
   warnings(i) { const sc = new THREE.Scene(); const b = new Builder(sc, LEVELS[i], tex, LEVELS[i].seed); LEVELS[i].script(b); b.finish(); dispose(sc); return { warnings: b.warnings, squeezed: b.squeezed.length, zones: b.zones.length, route: b.route.length, crates: b.out.crates.length, gear: !!b.out.gear, goal: !!b.out.goal, length: Math.round(b.mainLength), checkpoints: b.out.checkpoints.length }; },
   setCam(eye, target) { focus.value.w = 0; camera.position.set(...eye); camera.lookAt(...target); G.sky.position.copy(camera.position); },
-  showMap, mode: () => mode, cam,
+  showMap, mode: () => mode, cam, arms, wheel, input,
   async bot(i, kinds, trace) { const m = await import('./bot.js'); PEACE = true; try { return await m.runBot(window.__game, i, kinds, trace); } finally { PEACE = false; } },
   // A map from straight above, with everything a map needs to mark. For the planet guide.
   hero, dot,

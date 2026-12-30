@@ -31,14 +31,14 @@ export class Player {
     this.respawn = new THREE.Vector3();
     this.respawnYaw = 0;
     this.gravityScale = 1;
-    this.airTime = 0; this.hurtT = 0; this.alive = true;
+    this.airTime = 0; this.hurtT = 0; this.aimT = 0; this.aimYaw = 0; this.aimPitch = 0; this.alive = true;
     this.lastSafe = new THREE.Vector3();
   }
 
   place(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw;
     this.state = 'normal'; this.rail = null; this.zip = null; this.jumps = 0;
-    this.grounded = false; this.groundC = null; this.gliding = false; this.groundY = p.y; this.hurtT = 0;
+    this.grounded = false; this.groundC = null; this.gliding = false; this.groundY = p.y; this.hurtT = this.aimT = 0;
   }
 
   emit(name, data) { this.events.push({ name, data }); }
@@ -46,6 +46,7 @@ export class Player {
   update(dt, inp, camYaw, world) {
     const g = P.grav * this.gravityScale;
     if (this.hurtT > 0) { this.hurtT -= dt; inp = { ...inp, moveX: 0, moveY: 0, jumpPressed: false, attackPressed: false, zipPressed: false }; } // knocked back
+    if (this.aimT > 0) this.aimT -= dt;
     this.buffer = inp.jumpPressed ? 0.13 : Math.max(0, this.buffer - dt);
     this.jumpHeld = inp.jumpHeld ? this.jumpHeld + dt : 0;
     if (this.comboT > 0) this.comboT -= dt; else this.combo = 0;
@@ -84,7 +85,8 @@ export class Player {
       const maxDv = (mag > 0 ? ax : (this.grounded ? P.friction * P.run : P.airAccel * 0.4)) * dt;
       if (dl > maxDv) { this.vel.x += (dvx / dl) * maxDv; this.vel.z += (dvz / dl) * maxDv; }
       else { this.vel.x = tx; this.vel.z = tz; }
-      if (mag > 0.1) {
+      if (this.aimT > 0) this.yaw += angleDiff(this.yaw, this.aimYaw) * Math.min(1, dt * 24); // turned to what he shoots at
+      else if (mag > 0.1) {
         const target = Math.atan2(want.x, want.z);
         this.yaw += angleDiff(this.yaw, target) * Math.min(1, dt * (this.grounded ? 14 : 7));
       }

@@ -371,6 +371,11 @@ export function animateHero(rig, p, dt) {
     if (p.grounded && speed < 4) feet = [{ z: 0.2 * hit * (1 - out) + 0.05, y: 0.05 * Math.sin(hit * Math.PI), p: 0 }, { z: -0.2 * hit * (1 - out) - 0.04, y: 0, p: 0.3 * hit * (1 - out) }];
   }
 
+  // aiming a weapon: right arm straight out, the left hand under the barrel
+  if (p.aimT > 0 && !(p.attackT > 0)) {
+    const k = clamp(p.aimT / 0.12, 0, 1), up = clamp(p.aimPitch || 0, -0.8, 0.8); rate = 34; armR = mix3(armR, [-1.42 - up - o.tp * 0.9, 0.02, 0, 0.12], k); armL = mix3(armL, [-1.12 - up - o.tp * 0.9, -0.42, 0, 0.5], k); o.tw = lerp(o.tw, 0.22, k); o.hw = lerp(o.hw, 0, k); o.aw = lerp(o.aw, -0.2, k); mood = -0.5; open = 0.15;
+  }
+
   // Everything eases towards the pose with a spring, so limbs overshoot a little and settle.
   const zeta = rate > 28 ? 1 : 0.78, st = Math.max(1, Math.ceil(dt * rate / 0.3)), h = dt / st;
   const go = (k, want) => { if (S[k] === undefined) { S[k] = want; SV[k] = 0; } for (let i = 0; i < st; i++) { SV[k] += ((want - S[k]) * rate * rate - SV[k] * 2 * zeta * rate) * h; S[k] += SV[k] * h; } return S[k]; };

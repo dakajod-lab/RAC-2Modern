@@ -61,7 +61,7 @@ export const STORIES = {
     ride: ['boat', null], inside: INSIDE.store, heart: wheelHeart([0xf4e8d0, 0xe0b050, 0xffd890]),
     zones: [
       { name: 'Ankomstbryggan', say: 'Titta, alla båtar ligger stilla. Utan vind kommer ingen iväg. Storkvarnen måste ha stannat!', arch: true, dress: ['boatHome', 'pinwheelTower', K.seedSilo, 'dandelionTree', 'seedBoat'],
-        plan: ['run:w3', ['hint', 'Spring med vänster spak och hoppa med ✕ (mellanslag).'], 'gap:3', 'run:w2', ['hint', 'Slå sönder lådor och fiender med □ (J). Muttrarna sugs till dig.'], 'climb', 'hop:2', ['hint', 'Långt hopp? Tryck ✕ en gång till i luften för dubbelhopp.'], 'run:m1 w3', 'secret', 'hop:3', 'run:w3 m1', 'climb', 'mover'] },
+        plan: ['run:w3', ['hint', 'Spring med vänster spak och hoppa med ✕ (mellanslag).'], 'gap:3', 'run:w2', ['hint', 'Slå sönder lådor och fiender med □ (J). Muttrarna sugs till dig.'], 'run:w2 m1', ['hint', 'Håll △ (Q) och peka med vänster spak för att välja vapen. Skjut med ○ eller R2 (L).'], 'climb', 'hop:2', ['hint', 'Långt hopp? Tryck ✕ en gång till i luften för dubbelhopp.'], 'run:m1 w3', 'secret', 'hop:3', 'run:w3 m1', 'climb', 'mover'] },
       { name: 'Magasinen', say: 'Här packas fröna. Banden går fortfarande, så passa fötterna.', dress: [K.seedSilo, K.gantry, K.seedSilo, 'boatHome'],
         plan: ['hall', 'belt', 'floor:w4', 'door', ['hint', 'Dörren är stängd. Slå på den röda knappen med hammaren.'], 'hop:3', 'belt-', 'floor:w3 b1', ['hint', 'Röda lådor smäller efter en stund. Håll avstånd!'], 'hall', 'mover', 'floor:w3', 'belt', 'longjump'] },
       { name: 'Fröfälten', say: 'Fläktarna i golvet blåser än. Hoppa och håll in, så bär vinden oss!', arch: true, dress: ['dandelionTree', 'seedBoat', 'dandelionTree', 'pinwheelTower'],
@@ -91,7 +91,7 @@ export const STORIES = {
     ride: ['kettle', 'cable'], inside: INSIDE.vats, heart: wheelHeart([0x7a4458, 0xe0b050, 0xffa030]),
     zones: [
       { name: 'Lyktodlingen', say: 'Här växer lyktorna. Men de är nästan tomma på ljus. Bryggeriet har slocknat!', arch: true, dress: ['lanternGiant', 'cupGiant', 'kettleOnRock', 'lanternGiant'],
-        plan: ['run:w3', 'hop:3', 'mover', 'run:w2 m1', 'secret', 'bounce', 'ring', ['hint', 'hop:3', 'run:w3', 'mover', 'Tryck R1 (E) nära en ring för att svinga dig över.']] },
+        plan: ['run:w3', 'hop:3', 'mover', 'run:w2 m1', 'secret', 'bounce', 'ring', ['hint', 'Tryck R1 (E) nära en ring för att svinga dig över.'], 'hop:3', 'run:w3', 'mover'] },
       { name: 'Bryggsalen', say: 'Så här mycket koppar! I de här karen kokas dimma till ljus.', dress: [K.brewHouse, K.barrels, 'kettleOnRock', K.brewHouse],
         plan: ['hall', 'spinner', 'floor:w4', 'lift', 'floor', 'door', 'hop:3', 'hall', 'floor:m1 w2', 'hop:2', 'lift', 'floor:w3', 'belt-'] },
       { name: 'Ångrören', say: 'Ångan trycker på. Vi åker med den uppåt!', arch: true, dress: [K.barrels, 'lanternGiant', K.brewHouse, 'cupGiant'],

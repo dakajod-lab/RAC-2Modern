@@ -1,6 +1,6 @@
 // Controls: a PS5 DualSense (or any standard gamepad), keyboard and mouse, or touch.
 // DualSense in the browser's standard layout: 0 cross, 1 circle, 2 square, 3 triangle, 4 L1, 5 R1,
-// 6 L2, 7 R2, 9 options, 12-15 d-pad; axes 0-1 left stick, 2-3 right stick.
+// 6 L2, 7 R2, 9 options, 11 right stick pressed, 12-15 d-pad; axes 0-1 left stick, 2-3 right stick.
 export class Input {
   constructor(el) {
     this.keys = new Set();
@@ -11,20 +11,22 @@ export class Input {
     this.pad = null;
     this.usingPad = false;
     this.touch = { stick: null, cam: null, buttons: new Set(), pressed: new Set() };
-    this.clickAttack = false;
+    this.clickAttack = false; this.rmb = false; this.rmbHit = false; this.scroll = 0; this.mouse = { x: 0, y: 0, moved: 0 };
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
       this.keys.add(e.code); this.pressed.add(e.code); this.usingPad = false;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !e.target.closest?.('input')) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
-    el.addEventListener('mousedown', (e) => { this.drag = true; this.dragMoved = 0; this.usingPad = false; if (e.button === 0) this.downAt = performance.now(); });
+    addEventListener('blur', () => { this.keys.clear(); this.rmb = false; });
+    el.addEventListener('mousedown', (e) => { this.drag = true; this.dragMoved = 0; this.usingPad = false; if (e.button === 0) this.downAt = performance.now(); if (e.button === 2) this.rmb = this.rmbHit = true; });
+    el.addEventListener('wheel', (e) => { this.scroll += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
     addEventListener('mouseup', (e) => {
+      if (e.button === 2) this.rmb = false;
       if (this.drag && e.button === 0 && this.dragMoved < 6 && performance.now() - (this.downAt || 0) < 300) this.clickAttack = true;
       this.drag = false;
     });
-    addEventListener('mousemove', (e) => { if (this.drag) { this.mouseDX += e.movementX; this.mouseDY += e.movementY; this.dragMoved += Math.abs(e.movementX) + Math.abs(e.movementY); } });
+    addEventListener('mousemove', (e) => { this.mouse.x = e.clientX - innerWidth / 2; this.mouse.y = e.clientY - innerHeight / 2; this.mouse.moved += Math.abs(e.movementX) + Math.abs(e.movementY); if (this.drag) { this.mouseDX += e.movementX; this.mouseDY += e.movementY; this.dragMoved += Math.abs(e.movementX) + Math.abs(e.movementY); } });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     this.setupTouch(el);
   }
@@ -108,10 +110,14 @@ export class Input {
       moveX: mx, moveY: my, camX: cx, camY: cy,
       jumpPressed: kp('Space') || tp('jump') || (g && g.hit(0)),
       jumpHeld: k('Space') || tb('jump') || (g && g.down(0)),
-      attackPressed: kp('KeyJ') || kp('KeyF') || this.clickAttack || tp('hit') || (g && (g.hit(2) || g.hit(7))),
-      zipPressed: kp('KeyE') || kp('KeyK') || kp('ShiftLeft') || tp('zip') || (g && (g.hit(5) || g.hit(1))),
+      attackPressed: kp('KeyJ') || kp('KeyF') || this.clickAttack || tp('hit') || (g && g.hit(2)),
+      firePressed: kp('KeyL') || kp('KeyG') || this.rmbHit || tp('fire') || (g && (g.hit(1) || g.hit(7))),
+      fireHeld: k('KeyL') || k('KeyG') || this.rmb || tb('fire') || (g && (g.down(1) || g.down(7))),
+      wheelPressed: kp('KeyQ') || (g && g.hit(3)), wheelHeld: k('KeyQ') || (g && g.down(3)), wheelTap: tp('wheel'),
+      pickNumber: [1, 2, 3, 4, 5].find((n) => kp('Digit' + n)) || 0, scroll: this.scroll,
+      zipPressed: kp('KeyE') || kp('KeyK') || kp('ShiftLeft') || tp('zip') || (g && g.hit(5)),
       pausePressed: kp('Escape') || kp('KeyP') || tp('pause') || (g && g.hit(9)),
-      camReset: kp('KeyR') || (g && g.hit(3)),
+      camReset: kp('KeyR') || (g && g.hit(11)),
       up: kp('ArrowUp') || kp('KeyW') || (g && (g.hit(12))),
       down: kp('ArrowDown') || kp('KeyS') || (g && (g.hit(13))),
       left: kp('ArrowLeft') || kp('KeyA') || (g && g.hit(14)),
@@ -120,7 +126,7 @@ export class Input {
       back: (g && g.hit(1)) || kp('Backspace'),
       stickY: g ? g.ly : 0, stickX: g ? g.lx : 0,
     };
-    this.pressed.clear(); T.pressed.clear(); this.clickAttack = false;
+    this.pressed.clear(); T.pressed.clear(); this.clickAttack = this.rmbHit = false; this.scroll = 0;
     return out;
   }
 

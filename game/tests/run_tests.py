@@ -5,7 +5,7 @@ rail, zip ring, bounce pad, moving platform, fan, ride and door with the game's 
 second bot plays the whole main route from the ship, through the four parts of the story and the
 heart of the place, to the portal, and times it. Then it checks crates, the star gear, checkpoints,
 falling, the heart and the portal on the first planet, buttons, doors, belts and presses, the enemies
-on every planet, and the automatic graphics level.
+on every planet, the weapons and the weapon wheel, and the automatic graphics level.
 
     python game/tests/run_tests.py            # uses Chrome at CHROME or /usr/bin/google-chrome
 """
@@ -108,6 +108,40 @@ FIGHT = """(() => {
   G.safe = 0; g.hurtHero(c); g.hurtHero(c); out.safeAfterHit = G.hp === 3;
   return out;
 })()"""
+# The five weapons: each does its own thing to an enemy, ammunition comes back, and changing places over
+# a pit leaves the enemy there.
+WEAPONS = """(() => {
+  const g = window.__game, out = {}; g.load(5); const P = g.player, V = P.pos.constructor, G = g.G, E = G.enemies, A = g.arms;
+  const a = G.areas.filter((q) => q.built && !q.hall && q.kind === 'ground' && q.hx > 3.5 && q.hz > 5)[3], F = new V(Math.sin(a.yaw), 0, Math.cos(a.yaw)), mid = new V(a.cx, a.y, a.cz);
+  for (const c of G.crates) if (c.pos.distanceTo(mid) < 16) { c.dead = c.c.dead = true; } E.calm = true;
+  const at = (d) => mid.clone().addScaledVector(F, d);
+  const set = (id, kind, d = 2.5) => { for (const e of E.list) e.dead = true; E.list.length = 0; for (const b of A.bubbles) b.gone = true; A.bubbles.length = A.bombs.length = A.shots.length = 0; const e = E.add(kind, at(d), a, 0); e.cool = 99; A.pick(id); for (const k in A.ammo) A.ammo[k] = A.get(k).ammo; P.place(at(-3.5).add(new V(0, 0.05, 0)), a.yaw); P.respawn.copy(P.pos); g.cam.yaw = a.yaw; G.safe = 0; G.hp = 4; g.step(15, {}); return e; };
+  const shoot = (n = 1, hold = false) => { g.step(1, { firePressed: true, fireHeld: hold }); g.step(n, { fireHeld: hold }); };
+  let e = set('skrallan', 'studsis', 0); shoot(20); out.shotgunBeatsClose = e.dead || e.state === 'die';
+  e = set('skrallan', 'studsis', 4.5); shoot(20); out.shotgunWeakerFar = e.hp === 1;
+  for (const k of ['skramla', 'studsis', 'surran']) { e = set('nitspruten', k); let n = 0; while (!(e.dead || e.state === 'die') && n++ < 200) g.step(1, { fireHeld: true }); out['rivetsBeat_' + k] = n < 200 && n > 12; }
+  out.rivetsCostAmmo = A.ammo.nitspruten < 56;
+  e = set('dundraren', 'studsis'); const e2 = E.add('skramla', at(4.2), a, 0); e2.cool = 99; shoot(70); out.bombBeatsBoth = [e, e2].every((q) => q.dead || q.state === 'die');
+  e = set('bubblaren', 'studsis'); shoot(60); out.bubbleHolds = e.state === 'held' && e.pos.y > a.y + 0.7; const b = A.bubbles[0], top = b.p.y + b.r;
+  P.place(new V(b.p.x, top + 0.6, b.p.z), a.yaw); P.jumps = 1; let y = 0; for (let k = 0; k < 70; k++) { g.step(1, { jumpHeld: true }); y = Math.max(y, P.pos.y); } out.bubbleBounces = y > top + 3; P.place(at(-3.5), a.yaw);
+  g.step(420, {}); out.bubbleLetsGo = b.gone && !e.bubble && e.state !== 'held';
+  e = set('bytaren', 'skramla'); const p0 = P.pos.clone(), q0 = e.pos.clone(); shoot(30); out.swapChangesPlaces = P.pos.distanceTo(q0) < 1 && e.pos.distanceTo(p0) < 1 && !e.dead;
+  // over the edge of the world, beside the floor
+  e = set('bytaren', 'studsis'); const S = new V(F.z, 0, -F.x); let pit = null; for (const s of [1, -1]) for (let d = 6; d < 16 && !pit; d += 1) { const q = at(0).addScaledVector(S, s * d); if (G.world.ground(q.x, q.z, a.y + 1, 0)[0] < a.y - 6) pit = q; }
+  out.foundPit = !!pit; if (pit) { P.place(pit.clone().add(new V(0, 2, 0)), Math.atan2(e.pos.x - pit.x, e.pos.z - pit.z)); g.cam.yaw = P.yaw; const n = G.stats.foes; A.goalT = 0; g.step(2, {}); shoot(200); out.swapOverPitDropsEnemy = e.dead && G.stats.foes === n + 1; out.swapSavesNilo = Math.abs(P.pos.y - a.y) < 0.3 && G.hp === 4; }
+  for (const q of E.list) q.dead = true; E.list.length = 0; A.pick('bytaren'); A.ammo.bytaren = 3; P.place(at(-3), a.yaw); g.step(30, {}); shoot(3); out.swapNeedsSomeone = A.ammo.bytaren === 3;
+  A.pick('skrallan'); A.ammo.skrallan = 0; shoot(5); out.emptyDoesNotFire = A.shots.length === 0; g.step(560, {}); out.ammoComesBack = A.ammo.skrallan === 8;
+  const h = G.out.heart; P.place(new V(h.pos.x + Math.sin(h.base.rotation.y) * 4, h.pos.y + 0.05, h.pos.z + Math.cos(h.base.rotation.y) * 4), h.base.rotation.y + Math.PI); A.pick('nitspruten'); for (let k = 0; k < 60; k++) g.step(1, { fireHeld: true }); out.heartWantsTheHammer = h.hits === 0;
+  return out;
+})()"""
+# The wheel, with a pretend DualSense: hold triangle, point with the left stick, let go.
+PAD = """() => { const p = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) }; window.__pad = p; navigator.getGamepads = () => [p]; }"""
+WHEEL = """(() => {
+  const g = window.__game, p = window.__pad, out = {}, f = (n = 1) => { for (let i = 0; i < n; i++) g.frame(); }, press = (i, on) => { p.buttons[i] = { pressed: on, value: on ? 1 : 0 }; };
+  g.load(0); f(3); g.arms.pick('skrallan'); const T = () => g.G.stats.time, t0 = T(); press(3, true); f(2); out.triangleOpensWheel = g.wheel.on; const t1 = T(); f(10); out.gameStandsStill = T() === t1 && t1 - t0 < 0.2;
+  const got = ['skrallan', 'nitspruten', 'bytaren', 'bubblaren', 'dundraren'].map((id, i) => { const a = i * Math.PI * 2 / 5; p.axes[0] = Math.sin(a); p.axes[1] = -Math.cos(a); f(2); p.axes[0] = p.axes[1] = 0; f(1); press(3, false); f(1); const ok = g.arms.sel.id === id && !g.wheel.on; press(3, true); f(2); return ok; });
+  out.stickPicksAllFive = got.every(Boolean); press(3, false); f(2); const was = g.arms.sel.id; press(1, true); f(12); out.circleFires = g.arms.ammo[was] < g.arms.get(was).ammo; press(1, false); f(1); return out;
+})()"""
 # The automatic graphics level, played against pretend computers: milliseconds per frame per level.
 AUTO = """(() => {
   const run = (start, ms, frames = 6000) => { const a = new window.__game.AutoLevel(start); for (let i = 0; i < frames; i++) a.frame(ms[a.level]); return a.level; };
@@ -168,11 +202,16 @@ def main():
             print(f"    enemies on planet {i + 1}: {r['count']}, {r['hits']} landed a hit, {r['strayed']} strayed")
             if r["count"] < 5 or r["strayed"] or r["hits"] < r["count"] * 0.6:
                 failures.append(f"enemies on planet {i + 1}: {r}")
-        for script in (PLACES, FIGHT, AUTO):
+        for script in (PLACES, FIGHT, WEAPONS, AUTO):
             for k, v in page.evaluate(script).items():
                 print(f"    {k}: {'ok' if v else 'FAILED'}")
                 if not v:
                     failures.append(f"function {k}")
+        page.evaluate(PAD)
+        for k, v in page.evaluate(WHEEL).items():
+            print(f"    {k}: {'ok' if v else 'FAILED'}")
+            if not v:
+                failures.append(f"function {k}")
         failures += [f"page error: {e}" for e in errors]
         browser.close()
     server.shutdown()

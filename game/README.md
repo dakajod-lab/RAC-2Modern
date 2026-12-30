@@ -11,13 +11,13 @@ något har stannat: en hamn utan vind, en robotfabrik som löpt amok, en fyr som
 delar av platsen till dess **hjärta**, och slår igång det med hammaren. Då händer något stort, och portalen öppnas. Längs vägen finns lådor att slå sönder och muttrar att
 samla. På varje planet finns också en gömd **stjärnkugge** på en sidostig.
 
-Det handlar om hopp, plattformar och lådor, med några små fiender på varje planet. Nilo har kugghammaren
-och fyra hjärtan. Tar de slut börjar du om vid senaste kontrollpunkten, med alla hjärtan tillbaka.
+Det handlar om hopp, plattformar och lådor, med några små fiender på varje planet. Nilo har kugghammaren,
+fem vapen och fyra hjärtan. Tar de slut börjar du om vid senaste kontrollpunkten, med alla hjärtan tillbaka.
 
 Varje planet ligger i ett eget landskap med kullar, platåer, raviner och sjöar. Vägen slingrar
 sig fram som stigar och avsatser längs klippor och över raviner, och varje planet har
 en egen stor idé: en stad av porslin, ett uttorkat hav, en storm som frös. Varje huvudväg är ungefär 1,2 km, med fyra
-kontrollpunkter och 92 till 111 lådor. Testboten spelar en planet från skeppet till portalen på
+kontrollpunkter och 91 till 111 lådor. Testboten spelar en planet från skeppet till portalen på
 knappt 3 till 3,5 minuter, utan att slå sönder lådor och utan sidostigar. En människa som också slår
 sönder lådorna behöver längre tid.
 
@@ -36,15 +36,20 @@ laddar moduler från `file://`.
 | Spring | Vänster spak | WASD | Dra på vänster sida |
 | Hoppa, dubbelhopp | ✕, ✕ igen i luften | Mellanslag | Hoppa |
 | Glid med Dot | Håll ✕ när du faller | Håll mellanslag | Håll Hoppa |
-| Slå sönder lådor, tryck på knappar | □ (eller R2) | J, F eller klick | Slå |
+| Slå sönder lådor, tryck på knappar | □ | J, F eller klick | Slå |
 | Markslag | □ i luften | J i luften | Slå i luften |
-| Svinga dig i en ring | R1 (eller ○) | E | Ring |
-| Kamera | Höger spak, △ ställer den bakom dig | Piltangenter eller dra med musen, R | Dra på höger sida |
+| Skjut | ○ eller R2 | L eller högerklick | Skjut |
+| Välj vapen | Håll △, peka med vänster spak, släpp | Håll Q och peka med mus eller WASD, eller 1–5 | Vapen |
+| Förra vapnet | Tryck snabbt på △ | Tryck snabbt på Q, eller mushjulet | |
+| Svinga dig i en ring | R1 | E | Ring |
+| Kamera | Höger spak, tryck in den för att ställa kameran bakom dig | Piltangenter eller dra med musen, R | Dra på höger sida |
 | Paus | Options | Esc eller P | II |
 
 Koppla in PS5-kontrollen med USB eller Bluetooth och tryck på en knapp, så känner spelet igen den.
 Chrome och Edge får kontrollen att vibrera när lådor går sönder. Webbläsare startar inte ljud från
 en handkontroll, så klicka eller tryck en gång för att få ljud.
+
+![Vapenhjulet](../docs/images/nilo-vapenhjul.jpg)
 
 ## Planeterna
 
@@ -70,9 +75,24 @@ en handkontroll, så klicka eller tryck en gång för att få ljud.
 - **Farkoster** väntar på dig och åker när du kliver på: luftbåt, släde, kittel, linbana, tekopp, gruvvagn med flera.
 - **Hjärtat** tål tre slag innan det startar. Först då öppnas portalen.
 
+### Vapnen
+
+Alla fem finns med från början. Spelet står stilla medan vapenhjulet är öppet. Skotten kommer tillbaka av sig själva
+när vapnet får vila, och ett sikte visar vad Nilo skjuter på.
+
+| Vapen | Vad det gör |
+|---|---|
+| **Skrällan** | Hagelgevär. En bred kon som är starkast på nära håll och knuffar Nilo bakåt |
+| **Nitspruten** | Snabbskjutare. Håll in knappen |
+| **Dundraren** | Bombkastare. Bomben flyger i en båge och tar allt i närheten |
+| **Platsbytaren** | Nilo och fienden byter plats. Gör det i luften över ett stup, så är det fienden som faller |
+| **Bubblaren** | Fienden fastnar i en bubbla och svävar en stund. Du kan studsa högt på bubblorna, även på tomma |
+
+Vapnen slår också sönder lådor och trycker på dörrknappar, utom Platsbytaren och Bubblaren. Platsens hjärta startar bara med hammaren.
+
 ### Fienderna
 
-De är 7 på första planeten och 16 på sista, i varje planets färger. Slå dem, gör ett markslag eller hoppa på dem.
+De är 10 på första planeten och 23 på sista, i varje planets färger. Skjut dem, slå dem, gör ett markslag eller hoppa på dem.
 
 | Fiende | Vad den gör | När den är lätt att ta |
 |---|---|---|
@@ -101,6 +121,7 @@ med glöd, färgjustering och vinjett ovanpå. Grafiken anpassar sig efter dator
 | `js/city.js`, `js/citystyles.js` | Städerna: var tornen, broarna, tågen och bilarna finns, och hur de ser ut i porslin och i radiodelar |
 | `js/wonders.js` | Varje planets egna saker: maskrosor, snäckhus, kittlar, isvågor, kugghjul, maneter, planetarier |
 | `js/grand.js` | De stora verken och portarna längs vägen |
+| `js/weapons.js`, `js/wheel.js` | De fem vapnen: hur de ser ut och vad de gör, och hjulet man väljer med |
 | `js/enemies.js` | Fienderna: hur de ser ut, rör sig och beter sig |
 | `js/graphics.js`, `js/lod.js` | Grafiknivåerna, och enklare material för det som är långt bort |
 | `js/nilo.js`, `js/sculpt.js` | Nilo: figuren, pälsen och alla rörelser |
@@ -134,7 +155,7 @@ det att ha laddaren i.
 varje räls, varje ring, varje studsplatta, varje rörlig platta, varje fläkt, varje farkost och varje dörr med
 spelets egen fysik. En andra bot spelar hela huvudvägen från skeppet, genom de fyra delarna och hjärtat, till
 portalen och tar tid, och testet kräver minst två minuter. Sedan testar den lådorna, stjärnkuggen, kontrollpunkterna,
-fall, hjärtat och målet, knappar, dörrar, band och pressar, fienderna på varje planet, och
+fall, hjärtat och målet, knappar, dörrar, band och pressar, fienderna på varje planet, vapnen och vapenhjulet, och
 den automatiska grafiken mot låtsasdatorer. Testerna körs på GitHub vid
 varje pull request.
 

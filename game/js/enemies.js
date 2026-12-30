@@ -186,7 +186,7 @@ export class Enemies {
   }
   // Spread along the route on pieces of ground with room to move, away from landings that matter.
   place(b, rnd, i) {
-    const out_ = b.out, far = (x, z, p, d) => !p || Math.hypot(p.x - x, p.z - z) > d, want = 7 + i, spots = [];
+    const out_ = b.out, far = (x, z, p, d) => !p || Math.hypot(p.x - x, p.z - z) > d, want = 10 + Math.round(i * 1.4), spots = [];
     for (const a of b.areas) {
       if (a.kind !== 'ground' || a.hx < (a.round ? 4 : 2.9) || a.hz < 3.6) continue;
       for (let t = 0; t < 8; t++) {
@@ -227,21 +227,48 @@ export class Enemies {
     let n = 0; for (const e of this.list) { if (e.dead || e.state === 'die') continue; const dy = e.pos.y - center.y; if (Math.hypot(e.pos.x - center.x, e.pos.z - center.z) < radius + e.K.r * 0.8 && dy > -1.5 && dy < 2.6) { this.damage(e, power, from); n++; } } return n;
   }
   damage(e, n, from) {
-    if (e.dead || e.state === 'die' || (e.state === 'hurt' && e.st < 0.18)) return; e.hp -= n; e.flash = 1; e.rig.v.sq = (e.rig.v.sq || 0) - 7; const d = V(e.pos.x - from.x, 0, e.pos.z - from.z); if (d.lengthSq() < 0.01) d.set(Math.sin(e.yaw + 3.14), 0, Math.cos(e.yaw + 3.14)); d.normalize();
+    if (e.dead || e.state === 'die' || (e.state === 'hurt' && e.st < 0.18)) return; if (e.bubble) { n += 1; this.fx.freed(e); } e.hp -= n; e.flash = 1; e.rig.v.sq = (e.rig.v.sq || 0) - 7; const d = V(e.pos.x - from.x, 0, e.pos.z - from.z); if (d.lengthSq() < 0.01) d.set(Math.sin(e.yaw + 3.14), 0, Math.cos(e.yaw + 3.14)); d.normalize();
     this.fx.spark(e.pos.clone().add(V(0, 0.6, 0)), 0xffffff, 1.1); this.fx.sound('clank'); if (e.ring) e.ring.visible = false;
     if (e.hp <= 0) { this.set(e, 'die', 0.42); e.vel.set(d.x * 7, 8.5, d.z * 7); e.spin = 9 + Math.random() * 6; } else { this.set(e, 'hurt', 0.4); e.vel.set(d.x * 6, 0, d.z * 6); }
   }
 
+  // A rivet: chips a little and nudges, without stopping what it does.
+  chip(e, n, from) {
+    if (e.dead || e.state === 'die') return; if (e.hp - n <= 0.001) { e.hp = 0; if (e.state === 'hurt') e.st = 1; this.damage(e, 0, from); return; }
+    e.hp -= n; e.flash = Math.max(e.flash, 0.7); e.rig.v.sq = (e.rig.v.sq || 0) - 2.2; const dx = e.pos.x - from.x, dz = e.pos.z - from.z, l = Math.hypot(dx, dz) || 1; if (!e.bubble && e.kind !== 'surran' && e.state !== 'drop') this.walk(e, dx / l * 0.05, dz / l * 0.05); this.fx.sound('chip');
+  }
+  // Caught in a bubble: someone else moves it.
+  hold(e) { this.set(e, 'held'); e.vel.set(0, 0, 0); e.speed = 0; if (e.ring) e.ring.visible = false; }
+  // Left hanging at a point. With floor close by it lands there, dizzy, and lives on; over a pit it falls.
+  drop(e, at) {
+    e.pos.copy(at); e.vel.set(0, 0, 0); e.rig.body.rotation.set(0, 0, 0); if (e.ring) e.ring.visible = false; this.set(e, 'drop'); const [gy, c] = this.world.ground(at.x, at.z, at.y + 0.4, 0.15);
+    e.from = at.y; e.ghost = false; e.deep = !(gy > at.y - 4.5) || !!(c && (c.dx !== undefined || c.spin)); e.hang = e.deep ? 0.55 : 0; e.spin = 0; if (e.deep) this.fx.sound('uhoh');
+  }
+  fall(e, dt, r) {
+    if (e.hang > 0) { e.hang -= dt; r.body.rotation.z = Math.sin(e.st * 34) * 0.22; r.v.sq = Math.sin(e.st * 40) * 2; return; }
+    e.vel.y = Math.max(-26, e.vel.y - this.gravity * dt); const y0 = e.pos.y; e.pos.y += e.vel.y * dt; if (e.deep) { r.body.rotation.x += dt * 7; r.body.rotation.z *= 0.95; }
+    const [gy, c] = this.world.ground(e.pos.x, e.pos.z, y0 + 0.35, 0.15), foot = e.kind === 'surran' ? 0.42 : 0;
+    if (!e.ghost && e.pos.y - foot <= gy) {
+      if (c && (c.dx !== undefined || c.spin)) { e.ghost = true; e.vel.y = 7; this.fx.sound('bonk'); return; } // slips off things that move
+      if (e.from - gy > 4.5) return this.gone(e);
+      r.body.rotation.set(0, 0, 0); e.floorY = gy; e.pos.y = gy + foot; e.home.set(e.pos.x, gy, e.pos.z); e.area = { cx: e.pos.x, cz: e.pos.z, y: gy, yaw: 0, hx: 3, hz: 3, round: true }; r.v.sq = -8; this.fx.dust(e.pos, 5); this.fx.sound('bonk'); this.set(e, e.kind === 'surran' ? 'stuck' : e.kind === 'studsis' ? 'rest' : 'dizzy', 1.6); e.big = false; e.cool = 1;
+    } else if (e.from - e.pos.y > 20 || e.pos.y < this.world.killY) this.gone(e);
+  }
+  gone(e) { this.fx.burst(e.pos.clone().add(V(0, 0.4, 0)), pal(this.id)); this.fx.drop(this.hero.pos.clone().add(V(0, 1.4, 0)), e.K.nuts); e.dead = true; this.scene.remove(e.rig.root); this.scene.remove(e.shade); }
+
   update(dt, hero) {
+    this.hero = hero;
     for (const e of this.list) {
       if (e.dead) continue; const dx = hero.pos.x - e.pos.x, dz = hero.pos.z - e.pos.z, d = Math.hypot(dx, dz), dyH = hero.pos.y - e.floorY;
       e.asleep = d > 48; e.rig.root.visible = e.shade.visible = d < 70; if (e.asleep) continue;
       const r = e.rig, sees = !this.calm && hero.alive && dyH > -1.5 && dyH < 5, to = Math.atan2(dx, dz), old = V().copy(e.pos), oldSpeed = e.speed; r.t += dt; e.st += dt; e.cool -= dt; e.turn *= Math.exp(-dt * 6);
       if (e.state === 'hurt') { e.vel.multiplyScalar(Math.exp(-dt * 6)); if (e.kind === 'surran') { e.pos.addScaledVector(e.vel, dt); } else { this.walk(e, e.vel.x * dt, e.vel.z * dt); e.pos.y = lerp(e.pos.y, e.floorY, Math.min(1, dt * 14)); } if (e.st > 0.4) { this.set(e, e.kind === 'surran' ? 'rise' : 'idle'); e.cool = 0.4; } }
       else if (e.state === 'die') { e.vel.y -= this.gravity * dt; e.pos.addScaledVector(e.vel, dt); r.body.rotation.x -= e.spin * dt; if (e.st > e.dur) { this.fx.burst(e.pos.clone().add(V(0, 0.4, 0)), pal(this.id)); this.fx.drop(e.pos.clone().add(V(0, 0.5, 0)), e.K.nuts); e.dead = true; this.scene.remove(r.root); this.scene.remove(e.shade); continue; } }
+      else if (e.state === 'held') { /* the bubble moves it */ }
+      else if (e.state === 'drop') { this.fall(e, dt, r); if (e.dead) continue; }
       else this[e.kind](e, dt, { d, to, sees, hero, dx, dz });
       // stepped on
-      if (!e.dead && e.state !== 'die' && hero.alive && hero.vel.y < -1.5 && !hero.grounded && hero.state === 'normal' && d < e.K.r + 0.42) { const top = e.pos.y + e.K.h; if (hero.pos.y < top + 0.3 && hero.pos.y > top - 0.75) { hero.vel.y = 11; hero.jumps = 1; hero.bounced = true; this.fx.sound('bounce'); this.damage(e, 1, hero.pos); } }
+      if (!e.dead && !['die', 'held', 'drop'].includes(e.state) && hero.alive && hero.vel.y < -1.5 && !hero.grounded && hero.state === 'normal' && d < e.K.r + 0.42) { const top = e.pos.y + e.K.h; if (hero.pos.y < top + 0.3 && hero.pos.y > top - 0.75) { hero.vel.y = 11; hero.jumps = 1; hero.bounced = true; this.fx.sound('bounce'); this.damage(e, 1, hero.pos); } }
       // touching a rushing or diving one hurts
       if ((e.state === 'charge' || e.state === 'dive') && hero.alive) { const dy = hero.pos.y + 0.8 - (e.pos.y + (e.kind === 'surran' ? 0 : 0.5)); if (d < e.K.r + 0.5 && Math.abs(dy) < 1.1) { if (this.fx.hurt(e.pos)) { if (e.kind === 'skramla') { this.set(e, 'dizzy', 1.1); r.v.sq = -5; } else this.set(e, 'rise', 1); } } }
       // keep out of each other's feet when nobody is attacking
@@ -249,7 +276,7 @@ export class Enemies {
       const v = Math.hypot(e.pos.x - old.x, e.pos.z - old.z) / Math.max(dt, 1e-3); e.speed = lerp(e.speed, v, Math.min(1, dt * 12)); e.accel = lerp(e.accel, (e.speed - oldSpeed) / Math.max(dt, 1e-3), Math.min(1, dt * 10));
       r.root.position.copy(e.pos); r.root.rotation.y = e.yaw; { const h = Math.max(0, e.pos.y - e.floorY); e.shade.position.set(e.pos.x, e.floorY + 0.065, e.pos.z); e.shade.scale.setScalar(e.K.r * 1.15 * Math.max(0.45, 1 - h * 0.16)); } const rel = angleDiff(e.yaw, to), near = d < 14 && sees; e.K.pose(e, r, dt, { yaw: near ? clamp(rel, -0.7, 0.7) : Math.sin(r.t * 0.7) * 0.4, pitch: near ? clamp((hero.pos.y + 1 - e.pos.y - 0.8) / Math.max(1.5, d), -0.5, 0.5) : 0 });
       if (e.flash > 0) { e.flash = Math.max(0, e.flash - dt * 5); r.mats.skin.emissive.setScalar(e.flash * 0.9); }
-      r.stars.visible = e.state === 'dizzy' || e.state === 'stuck'; if (r.stars.visible) { const y = e.kind === 'surran' ? 0.85 : r.high + 0.15; r.stars.position.y = y + Math.sin(r.t * 5) * 0.04; r.stars.rotation.y += dt * 5; r.stars.children.forEach((c, i) => { c.rotation.y = -r.stars.rotation.y * 2 + i; }); }
+      r.stars.visible = ['dizzy', 'stuck', 'held'].includes(e.state); e.shade.visible = !(e.state === 'drop' && e.deep); if (r.stars.visible) { const y = e.kind === 'surran' ? 0.85 : r.high + 0.15; r.stars.position.y = y + Math.sin(r.t * 5) * 0.04; r.stars.rotation.y += dt * 5; r.stars.children.forEach((c, i) => { c.rotation.y = -r.stars.rotation.y * 2 + i; }); }
       r.wow.visible = e.state === 'alert' && e.st < 0.6; if (r.wow.visible) { const q = back(clamp(e.st / 0.18, 0, 1)); r.wow.position.y = r.high + 0.55 + (e.kind === 'surran' ? 0.25 : 0); r.wow.scale.setScalar(0.5 * Math.max(0.01, q)); }
       if (e.ring?.visible) { e.ringT += dt; const q = e.ringT / 0.45; e.ring.scale.setScalar(0.3 + out(clamp(q, 0, 1)) * 1.9); e.ring.material.opacity = 0.85 * (1 - q); if (q >= 1) e.ring.visible = false; }
     }
