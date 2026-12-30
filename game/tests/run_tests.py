@@ -1,10 +1,11 @@
 """Play-tests Nilo & Dot in a headless Chrome.
 
 For every planet: the script builds without a jump that is too far, a bot plays every jump,
-rail, zip ring, bounce pad and moving platform with the game's own physics, and a second bot plays
-the whole main route from the ship to the portal and times it. Then it checks crates, the star
-gear, checkpoints, falling and the goal on the first planet, the enemies on every planet, and the
-automatic graphics level.
+rail, zip ring, bounce pad, moving platform, fan, ride and door with the game's own physics, and a
+second bot plays the whole main route from the ship, through the four parts of the story and the
+heart of the place, to the portal, and times it. Then it checks crates, the star gear, checkpoints,
+falling, the heart and the portal on the first planet, buttons, doors, belts and presses, the enemies
+on every planet, and the automatic graphics level.
 
     python game/tests/run_tests.py            # uses Chrome at CHROME or /usr/bin/google-chrome
 """
@@ -48,7 +49,28 @@ FUNCTIONS = """(() => {
   P.place(cp.trigger.clone(), 0); g.step(5, {}); out.checkpoint = cp.mesh.active;
   P.place(new V(cp.pos.x, G.world.killY - 1, cp.pos.z), 0); g.step(90, {});
   out.respawnAtCheckpoint = P.pos.distanceTo(cp.pos) < 0.5;
+  P.place(G.out.goal.pos.clone(), 0); g.step(5, {}); out.portalWaitsForTheHeart = !G.done && !G.open;
+  const h = G.out.heart, back = h.base.rotation.y;
+  P.place(new V(h.pos.x + Math.sin(back) * 2.6, h.pos.y + 0.05, h.pos.z + Math.cos(back) * 2.6), back + Math.PI); g.step(10, {});
+  hit(); hit(); out.heartNeedsThreeHits = !h.done; hit(); out.heartStarts = h.done && !!G.cine;
+  g.step(520, {}); out.placeHasPower = G.power.v === 1 && G.open && G.out.goal.mesh.root.visible;
   P.place(G.out.goal.pos.clone(), 0); g.step(5, {}); out.goal = G.done;
+  return out;
+})()"""
+
+# Buttons, doors, belts and presses, each played by hand on a planet that has them.
+PLACES = """(() => {
+  const g = window.__game, P = g.player, V = P.pos.constructor, out = {};
+  g.peaceful = true; g.load(0); let G = g.G;
+  const d = G.out.doors[0], s = d.button, f = new V(d.side.z, 0, -d.side.x), c = d.leaves[0].home.clone().add(d.leaves[1].home).multiplyScalar(0.5);
+  if (f.dot(s.pos.clone().sub(c)) > 0) f.negate(); const yaw = Math.atan2(f.x, f.z), through = () => P.pos.clone().sub(c).dot(f);
+  const walk = () => { P.place(c.clone().addScaledVector(f, -2).add(new V(0, 0.05, 0)), yaw); g.cam.yaw = yaw; g.step(36, { moveY: 1 }); };
+  walk(); out.doorIsShut = through() < 0;
+  P.place(s.pos.clone().addScaledVector(f, -1.4).add(new V(0, 0.05, 0)), yaw); g.step(1, { attackPressed: true }); g.step(100, {}); out.buttonOpensDoor = s.done && d.open === 1;
+  walk(); out.doorLetsThrough = through() > 0.5;
+  const belt = G.areas.find((a) => a.kind === 'belt'); P.place(new V(belt.cx, belt.y + 0.05, belt.cz), 0); g.step(5, {}); const from = P.pos.clone(); g.step(60, {}); const moved = P.pos.distanceTo(from); out.beltCarries = moved > 2 && moved < 5;
+  g.peaceful = false; g.load(5); G = g.G; for (const e of G.enemies.list) e.dead = true; G.enemies.list.length = 0; const q = G.out.presses[0]; P.place(q.c.clone().add(new V(0, 0.05, 0)), q.yaw); G.safe = 0; let hurt = false; for (let k = 0; k < 260 && !hurt; k++) { g.step(1, {}); hurt = G.hp < 4; } out.pressHurts = hurt;
+  g.step(200, {}); out.pressLetsGo = G.hp === 3;
   return out;
 })()"""
 
@@ -123,17 +145,18 @@ def main():
         count = page.evaluate("window.__game.LEVELS.length")
         for i in range(count):
             built = page.evaluate(f"window.__game.warnings({i})")
+            story = page.evaluate("(i) => { const S = window.__game.LEVELS[i].place; return [S.title, S.goal, S.final.say, ...S.zones.flatMap((z) => [z.name, z.say])].filter((t) => t && t.length > 3).length; }", i)
             name = page.evaluate(f"window.__game.LEVELS[{i}].name")
-            if built["warnings"] or not built["gear"] or not built["goal"]:
-                failures.append(f"{name}: {built}")
+            if built["warnings"] or not built["gear"] or not built["goal"] or built["squeezed"] or built["zones"] != 4 or story != 11:
+                failures.append(f"{name}: {built}, {story} story texts")
             results = page.evaluate(f"window.__game.bot({i})")
             bad = [r for r in results if not r["ok"]]
             full = page.evaluate(f"window.__game.full({i})")
             print(f"{i + 1:2}. {name}: {built['length']} m route, {built['crates']} crates, "
                   f"{len(results) - len(bad)}/{len(results)} jumps and rides played, "
-                  f"start to portal in {full['seconds']:.0f} s by the bot ({len(full['fails'])} skipped)")
+                  f"start to portal in {full['seconds']:.0f} s by the bot")
             failures += [f"{name}: {json.dumps(r)}" for r in bad]
-            if not full["done"] or full["seconds"] < MIN_BOT_SECONDS:
+            if not full["done"] or full["fails"] or full["seconds"] < MIN_BOT_SECONDS:
                 failures.append(f"{name}: the bot's full run {full}")
         checks = page.evaluate(FUNCTIONS)
         for k, v in checks.items():
@@ -145,7 +168,7 @@ def main():
             print(f"    enemies on planet {i + 1}: {r['count']}, {r['hits']} landed a hit, {r['strayed']} strayed")
             if r["count"] < 5 or r["strayed"] or r["hits"] < r["count"] * 0.6:
                 failures.append(f"enemies on planet {i + 1}: {r}")
-        for script in (FIGHT, AUTO):
+        for script in (PLACES, FIGHT, AUTO):
             for k, v in page.evaluate(script).items():
                 print(f"    {k}: {'ok' if v else 'FAILED'}")
                 if not v:

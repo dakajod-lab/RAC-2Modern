@@ -6,8 +6,9 @@ webbläsaren och behöver ingen skiva, eftersom allt i spelet är gjort från gr
 ![Nilo på Vindhem](../docs/images/nilo-vindhem.jpg)
 
 Du spelar **Nilo**, en *fjuning*: ett litet pälsdjur med långa öron, yvig svans, röd halsduk och en
-kugghammare. **Dot** är en svävande lyktrobot med ett öga och en paraplyhatt. På varje planet landar ni
-med skeppet och tar er till portalen i slutet. Längs vägen finns lådor att slå sönder och muttrar att
+kugghammare. **Dot** är en svävande lyktrobot med ett öga och en paraplyhatt. Varje planet är en plats där
+något har stannat: en hamn utan vind, en robotfabrik som löpt amok, en fyr som slocknat. Ni tar er igenom fyra
+delar av platsen till dess **hjärta**, och slår igång det med hammaren. Då händer något stort, och portalen öppnas. Längs vägen finns lådor att slå sönder och muttrar att
 samla. På varje planet finns också en gömd **stjärnkugge** på en sidostig.
 
 Det handlar om hopp, plattformar och lådor, med några små fiender på varje planet. Nilo har kugghammaren
@@ -15,9 +16,9 @@ och fyra hjärtan. Tar de slut börjar du om vid senaste kontrollpunkten, med al
 
 Varje planet ligger i ett eget landskap med kullar, platåer, raviner och sjöar. Vägen slingrar
 sig fram som stigar och avsatser längs klippor och över raviner, och varje planet har
-en egen stor idé: en stad av porslin, ett uttorkat hav, en storm som frös. Varje huvudväg är ungefär 1,4 km, med sex
-kontrollpunkter och 90 till 165 lådor. Testboten spelar en planet från skeppet till portalen på
-2,5 till 3,5 minuter, utan att slå sönder lådor och utan sidostigar. En människa som också slår
+en egen stor idé: en stad av porslin, ett uttorkat hav, en storm som frös. Varje huvudväg är ungefär 1,2 km, med fyra
+kontrollpunkter och 92 till 111 lådor. Testboten spelar en planet från skeppet till portalen på
+knappt 3 till 3,5 minuter, utan att slå sönder lådor och utan sidostigar. En människa som också slår
 sönder lådorna behöver längre tid.
 
 ![Karta över Vindhem](../docs/images/nilo-map-vindhem.jpg)
@@ -35,7 +36,7 @@ laddar moduler från `file://`.
 | Spring | Vänster spak | WASD | Dra på vänster sida |
 | Hoppa, dubbelhopp | ✕, ✕ igen i luften | Mellanslag | Hoppa |
 | Glid med Dot | Håll ✕ när du faller | Håll mellanslag | Håll Hoppa |
-| Slå sönder lådor | □ (eller R2) | J, F eller klick | Slå |
+| Slå sönder lådor, tryck på knappar | □ (eller R2) | J, F eller klick | Slå |
 | Markslag | □ i luften | J i luften | Slå i luften |
 | Svinga dig i en ring | R1 (eller ○) | E | Ring |
 | Kamera | Höger spak, △ ställer den bakom dig | Piltangenter eller dra med musen, R | Dra på höger sida |
@@ -47,18 +48,27 @@ en handkontroll, så klicka eller tryck en gång för att få ljud.
 
 ## Planeterna
 
-| | Planet | Miljö | Nytt |
-|---|---|---|---|
-| 1 | Vindhem | En blåsig guldäng med husstora maskrosor, vindsnurror och båtar som blivit hem | Hopp, lådor, dubbelhopp, glidning, en rörlig platta |
-| 2 | Sandara | Ett hav som torkat ut, med korallträd, jätteskelett och snäckhus | Räls och studsplattor |
-| 3 | Mossmyr | Ett nattligt träsk där växterna är lyktor och folk bor i kittlar | Plattor i rad, en snurrande skiva, zip-ringar |
-| 4 | Frostheim | En storm som frös mitt i en våg, i rosa morgonljus | Ringar och snurrande isskivor |
-| 5 | Aurelia | En stad av porslin, målad i kobolt och lagad med guld | Gångbroar med räcken, hissar, långa räls mellan tornen |
-| 6 | Glödverket | En smedja av jättekugghjul, basaltpelare och rinnande metall | Snabba plattor och explosiva lådor |
-| 7 | Korallrev | Ett rev ovanför ytan, där maneter och fiskstim simmar i luften | Långa svingar och flottar |
-| 8 | Kristallgrottan | Insidan av en jättesten, fodrad med honungsgula kristaller | Två snurrande skivor i rad |
-| 9 | Neonia | En stad av radiorör, högtalare och skivspelare som rör sig i takt | Svävande plattor, långa räls och ringar mellan husen |
-| 10 | Stjärnstationen | Ett planetarium på en asteroid, med planeter på mässingsarmar | Låg gravitation, allt på en gång |
+| | Planet | Platsen | Uppdraget | De fyra delarna |
+|---|---|---|---|---|
+| 1 | Vindhem | Fröhamnen, på en guldäng med husstora maskrosor | Starta Storkvarnen, så att luftbåtarna kan lyfta | Ankomstbryggan, Magasinen, Fröfälten, Storkvarnen |
+| 2 | Sandara | Utgrävningen, ett rymdskepp under ett uttorkat hav | Hitta kommandobryggan och väck skeppet | Lägret, Genom skrovet, Maskindäcket, Kommandobryggan |
+| 3 | Mossmyr | Ljusbryggeriet, där ljuset till lyktorna kokas | Tänd elden under Stora kitteln | Lyktodlingen, Bryggsalen, Ångrören, Stora kitteln |
+| 4 | Frostheim | Väderstationen, som frös stormen av misstag | Vrid på värmen i vädermaskinen | Baslägret, Vågtunnlarna, Linbanan, Vädermaskinen |
+| 5 | Aurelia | Tefabriken i staden av porslin | Få igång den stora samovaren | Torget, Målarverkstan, Tekanalen, Stora samovaren |
+| 6 | Glödverket | Robotfabriken, där de galna plåtkrypen byggs | Nå kontrollrummet och stäng av produktionen | Skrotgården, Smältverket, Löpande bandet, Kontrollrummet |
+| 7 | Korallrev | Manetstationen, där forskare sköter maneter | Tänd fyren, så att valen hittar hem | Båthuset, Laboratoriet, Bubbeltrappan, Fyren |
+| 8 | Kristallgrottan | Gruvan, som borrat för djupt | Väck kristallhjärtat | Nedfarten, Gruvjärnvägen, Krossen, Hjärtkammaren |
+| 9 | Neonia | Radiohuset i staden av hemelektronik | Klättra upp i masten och få igång sändningen | Skivgatan, Studio ett, Mixerbordet, Sändarmasten |
+| 10 | Stjärnstationen | Rymdhamnen, där alla skepp väntar | Skjut upp raketen med den sista stjärnkuggen | Ankomsthallen, Hangaren, Dockningsarmarna, Startrampen |
+
+### Det som finns på platserna
+
+- **Dörrar** öppnas när du slår på den röda knappen med hammaren.
+- **Löpande band** bär dig framåt, eller håller emot.
+- **Pressar** skakar och lyser rött innan de faller. En träff kostar ett hjärta.
+- **Fläktar** i golvet: hoppa och håll in ✕, så lyfter Dot dig till nästa avsats.
+- **Farkoster** väntar på dig och åker när du kliver på: luftbåt, släde, kittel, linbana, tekopp, gruvvagn med flera.
+- **Hjärtat** tål tre slag innan det startar. Först då öppnas portalen.
 
 ### Fienderna
 
@@ -83,8 +93,11 @@ med glöd, färgjustering och vinjett ovanpå. Grafiken anpassar sig efter dator
 
 | Fil | Vad |
 |---|---|
-| `js/levels.js` | De tio planeterna: färger, ljus, natur och ett kort manus för varje bana |
-| `js/builder.js` | Lägger ut en bana från manuset och kontrollerar att varje hopp går att klara |
+| `js/levels.js` | De tio planeterna: färger, ljus, natur och musik |
+| `js/stories.js` | Berättelserna: varje plats uppdrag, fyra delar, Dots repliker, farkoster, hallarnas inredning och slutet |
+| `js/places.js` | Det folk har byggt: portar med skyltar, hallar, band, pressar, dörrar, fläktar, farkoster, torn och hjärtat |
+| `js/works.js` | De stora byggena: kvarnen, bryggeriet, vädermaskinen, robotarna, fyren, valen, masten, raketen med flera |
+| `js/builder.js` | Lägger ut banans delar och kontrollerar att varje hopp går att klara |
 | `js/city.js`, `js/citystyles.js` | Städerna: var tornen, broarna, tågen och bilarna finns, och hur de ser ut i porslin och i radiodelar |
 | `js/wonders.js` | Varje planets egna saker: maskrosor, snäckhus, kittlar, isvågor, kugghjul, maneter, planetarier |
 | `js/grand.js` | De stora verken och portarna längs vägen |
@@ -97,7 +110,7 @@ med glöd, färgjustering och vinjett ovanpå. Grafiken anpassar sig efter dator
 | `js/detail.js` | Ytmönster: gräs, sand, snö, mossa, sten, plåt och plattor, ritade när spelet startar |
 | `js/weather.js` | Regn med blixtar och rök från skorstenar |
 | `js/terrain.js` | Landskapet: höjder runt vägen, raviner under hoppen, klippor med avsatser, öppet land längre bort |
-| `js/generator.js` | Gör banan lång: lägger till tre akter av delar som planeten har, och styr runt det som redan är byggt |
+| `js/generator.js` | Gör berättelsen till en bana: lägger ut de fyra delarnas planer och svänger runt det som redan är byggt |
 | `js/player.js` | Hur Nilo rör sig: spring, hopp, glidning, slag, räls och ringar |
 | `js/world.js` | Kollision mot marken, väggar och plattor som rör sig |
 | `js/models.js` | Dot, skeppet, lådor, muttrar, stjärnkuggen, kontrollpunkter och portalen |
@@ -118,9 +131,10 @@ det att ha laddaren i.
 ## Tester
 
 `tests/run_tests.py` spelar alla tio planeterna i en Chrome utan fönster. En bot gör varje hopp,
-varje räls, varje ring, varje studsplatta och varje rörlig platta med spelets egen fysik. En andra
-bot spelar hela huvudvägen från skeppet till portalen och tar tid, och testet kräver minst två
-minuter. Sedan testar den lådorna, stjärnkuggen, kontrollpunkterna, fall och målet, fienderna på varje planet, och
+varje räls, varje ring, varje studsplatta, varje rörlig platta, varje fläkt, varje farkost och varje dörr med
+spelets egen fysik. En andra bot spelar hela huvudvägen från skeppet, genom de fyra delarna och hjärtat, till
+portalen och tar tid, och testet kräver minst två minuter. Sedan testar den lådorna, stjärnkuggen, kontrollpunkterna,
+fall, hjärtat och målet, knappar, dörrar, band och pressar, fienderna på varje planet, och
 den automatiska grafiken mot låtsasdatorer. Testerna körs på GitHub vid
 varje pull request.
 

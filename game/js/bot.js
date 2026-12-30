@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { fwd } from './util.js';
 
 const V = () => new THREE.Vector3();
-const TESTED = ['gap', 'mover', 'elevator', 'spinner', 'rail', 'ring', 'bounce'];
-const WALK = ['start', 'ground', 'plat', 'corner', 'stairs', 'ramp'];
+const TESTED = ['gap', 'mover', 'elevator', 'spinner', 'rail', 'ring', 'bounce', 'lift', 'ride', 'door'];
+const WALK = ['start', 'ground', 'plat', 'corner', 'stairs', 'ramp', 'gate', 'belt', 'press', 'goal'];
 
 // Which moving piece belongs to each route entry.
 function index(route) {
@@ -27,7 +27,7 @@ function play(game, seg, prev, ids, maxT) {
   const disc = ids.spinner >= 0 ? G.out.spinners[ids.spinner].c : null;
   const current = mover || disc;
   let phase = 0, t = 0, jumped = 0;
-  maxT = maxT || (kind === 'mover' || kind === 'elevator' ? 40 : 14);
+  maxT = maxT || (kind === 'ride' ? 30 : kind === 'mover' || kind === 'elevator' ? 40 : 14);
   while (t < maxT) {
     cam.yaw = seg.yaw; cam.idle = 0;
     const s = V().subVectors(player.pos, edge).dot(F);
@@ -54,14 +54,16 @@ function play(game, seg, prev, ids, maxT) {
         if (!player.grounded) inp.jumpHeld = true;
       }
     } else if (kind === 'rail') {
-      inp.moveY = phase === 0 ? 1 : 0;
-      if (phase === 0 && player.grounded && s > -3.6) { inp.jumpPressed = true; inp.jumpHeld = true; phase = 1; }
+      if (t === 0 && s > -3) jumped = -1; // too close: take a few steps back for the run-up
+      if (jumped < 0) { inp.moveY = -0.8; if (s < -4.6) jumped = 0; } else inp.moveY = phase === 0 ? 1 : 0;
+      if (phase === 0 && jumped === 0 && player.grounded && s > -3.6) { inp.jumpPressed = true; inp.jumpHeld = true; phase = 1; }
       if (player.state === 'rail') phase = 2;
       if (phase === 2 && player.state !== 'rail' && !player.grounded) inp.jumpHeld = true;
     } else if (kind === 'ring') {
-      inp.moveY = phase === 0 && s < -1.5 ? 1 : 0;
-      if (phase === 0 && s >= -1.6) { inp.zipPressed = true; phase = 1; }
-      if (phase === 1 && player.state !== 'zip') phase = 2;
+      inp.moveY = phase === 0 ? (s < -1.5 ? 1 : s > -0.7 ? -0.6 : 0) : 0;
+      if (phase === 0 && s >= -1.6 && s <= -0.6 && player.grounded) { player.yaw = seg.yaw; inp.zipPressed = true; phase = 1; }
+      if (phase === 1 && player.state === 'zip') jumped = 1;
+      if (phase === 1 && player.state !== 'zip') { phase = jumped ? 2 : 0; }
       if (phase === 2 && !player.grounded) inp.jumpHeld = true;
     } else if (kind === 'mover') {
       const mc = new THREE.Vector3(mover.cx, mover.top, mover.cz);
@@ -92,9 +94,19 @@ function play(game, seg, prev, ids, maxT) {
       if (phase === 2) { inp.moveY = 0; inp.moveX = 0; if (on && mover.top > target.y - 0.4) phase = 3; }
       if (phase === 3) { inp.moveY = 1; if (player.grounded && on && target.y - mover.top > 0.3) inp.jumpPressed = true; }
     }
+    else if (kind === 'lift') {
+      // to the middle of the fan, jump, hold, and forward at the top
+      const mid = -2.7; if (phase === 0) { inp.moveY = Math.max(-1, Math.min(1, (mid - s) * 0.8)); if (player.grounded && Math.abs(s - mid) < 0.4) { inp.jumpPressed = inp.jumpHeld = true; phase = 1; } }
+      else { inp.jumpHeld = true; inp.moveX = Math.max(-1, Math.min(1, -lateral * 0.5)); inp.moveY = player.pos.y > target.y + 0.5 ? (past > 1.6 ? 0 : 1) : Math.max(-1, Math.min(1, (mid - s) * 0.6)); if (player.grounded && past < -0.6 && player.pos.y < edge.y + 1) { phase = 0; } }
+    } else if (kind === 'ride') {
+      const r = seg.ride, on = player.groundC === r.c, d = V().subVectors(r.mesh.position, player.pos); d.y = 0;
+      if (r.state === 'wait' && !on) { cam.yaw = Math.atan2(d.x, d.z); inp.moveX = 0; inp.moveY = 1; } else if (r.state === 'there') { inp.moveY = past > 1.8 ? 0 : 1; if (on && past > -1) inp.jumpPressed = true; } else { inp.moveX = 0; inp.moveY = 0; }
+    }
     game.step(1, inp, dt);
     t += dt;
     if (G.done) return { ok: true, t };
+    // landed on a bounce pad, which throws the hero on to the next piece
+    if (kind === 'gap' && player.vel.y > 11 && jumped && V().subVectors(player.pos, target).dot(F) > -3.5) return { ok: true, t };
     const past2 = V().subVectors(player.pos, target).dot(F);
     if (player.grounded && player.groundC !== current && past2 > -0.6 && (kind !== 'rail' || phase === 2)) {
       const c = player.groundC;
@@ -121,6 +133,22 @@ function walk(game, to, maxT = 20, near = 0.8) {
   return { ok: false, why: 'timeout', t };
 }
 
+// Hit a button with the hammer until it gives in.
+function press(game, button) {
+  const player = game.player, out = V().subVectors(player.pos, button.pos); out.y = 0; let t = 0;
+  const near = button.pos.clone().addScaledVector(out.normalize(), (button.r || 0.45) + 1.0); let r = walk(game, near, 15, 0.35); t += r.t;
+  for (let k = 0; k < 14 && !button.done; k++) { const d = V().subVectors(button.pos, player.pos); game.cam.yaw = Math.atan2(d.x, d.z); player.yaw = game.cam.yaw; game.step(1, { attackPressed: true }); game.step(28, {}); t += 29 / 60; }
+  return { ok: button.done, why: 'button', t };
+}
+// The hero opens the door and walks through; or starts the heart and waits for the portal.
+function door(game, seg) {
+  const r = press(game, seg.button); if (!r.ok) return r; let t = r.t; game.step(70, {}); t += 70 / 60;
+  const F = fwd(seg.yaw), c = walk(game, seg.p.clone().addScaledVector(F, -3.4), 12, 0.6), w = walk(game, seg.p.clone().addScaledVector(F, -0.7), 12, 0.6); return { ok: w.ok, why: w.why, t: t + c.t + w.t };
+}
+function heart(game, seg) {
+  const a = walk(game, seg.p.clone().addScaledVector(fwd(seg.yaw), -3.4), 15, 0.6), r = press(game, seg.button); let t = a.t + r.t; for (let k = 0; k < 700 && !game.G.open; k++) { game.step(1, {}); t += 1 / 60; } return { ok: r.ok && game.G.open, why: 'heart', t };
+}
+
 export function runBot(game, levelIndex, onlyKinds) {
   game.load(levelIndex);
   const G = game.G, route = G.route, player = game.player, ids = index(route);
@@ -130,11 +158,11 @@ export function runBot(game, levelIndex, onlyKinds) {
     if (!TESTED.includes(seg.kind) || (onlyKinds && !onlyKinds.includes(seg.kind))) continue;
     if (['spinner', 'mover', 'elevator'].includes(prev.kind)) continue; // covered by the piece before
     const F = fwd(seg.yaw);
-    const back = seg.kind === 'rail' ? 6 : seg.kind === 'bounce' ? 5 : seg.kind === 'ring' ? 1.5 : 2.5;
+    const back = seg.kind === 'door' ? V().subVectors(seg.p, prev.p).dot(F) * -0.1 + 0.2 : seg.kind === 'rail' ? 6 : seg.kind === 'bounce' ? 5 : seg.kind === 'ring' ? 1.5 : 2.5;
     player.place(prev.p.clone().addScaledVector(F, -back).add(new THREE.Vector3(0, 0.3, 0)), seg.yaw);
     player.respawn.copy(player.pos); G.fade = 0; G.done = false;
     game.step(10, {});
-    const r = play(game, seg, prev, ids[i]);
+    const r = seg.kind === 'door' ? door(game, seg) : play(game, seg, prev, ids[i]);
     const gc = player.groundC;
     results.push({ i, kind: seg.kind, ok: r.ok, why: r.why || '', at: prev.p.toArray().map(Math.round), t: +r.t.toFixed(1),
       end: r.ok ? undefined : player.pos.toArray().map((v) => +v.toFixed(2)), state: r.ok ? undefined : player.state, vy: +player.vel.y.toFixed(2), on: r.ok || !gc ? undefined : { type: gc.type, top: +gc.top.toFixed(2), crate: !!gc.crate, r: gc.r, hx: gc.hx } });
@@ -156,7 +184,8 @@ export function runFull(game, levelIndex) {
     if (inBranch) continue;
     length += seg.p.distanceTo(last.p);
     let r;
-    if (WALK.includes(seg.kind)) {
+    if (seg.kind === 'door') r = door(game, seg); else if (seg.kind === 'heart') r = heart(game, seg);
+    else if (WALK.includes(seg.kind)) {
       // Walk to the end of this piece, then line up with the next one.
       const F = fwd(seg.yaw);
       r = walk(game, seg.p.clone().addScaledVector(F, -1.2), 25, 0.7);
@@ -172,6 +201,7 @@ export function runFull(game, levelIndex) {
     last = seg;
     if (G.done) break;
   }
-  if (!G.done && G.out.goal) t += walk(game, G.out.goal.pos, 20, 1).t;
+  if (!G.done && G.out.goal) { // round the heart to the portal
+    const g = G.out.goal.pos, h = G.out.heart; if (h) { const d = V().subVectors(g, h.pos); d.y = 0; d.normalize(); t += walk(game, h.pos.clone().add(new THREE.Vector3(d.z * 3.6, 0, -d.x * 3.6)), 12, 0.8).t; } t += walk(game, g, 20, 1).t; }
   return { seconds: +t.toFixed(1), done: G.done, fails, crates: G.out.crates.length, length: Math.round(length) };
 }

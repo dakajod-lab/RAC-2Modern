@@ -53,6 +53,7 @@ export class Player {
     // Carried by what we stand on.
     if (this.grounded && this.groundC) {
       const c = this.groundC;
+      if (c.belt) { this.pos.x += c.belt.x * dt; this.pos.z += c.belt.z * dt; }
       if (c.dx !== undefined) { this.pos.x += c.dx; this.pos.z += c.dz; this.pos.y += Math.max(0, c.dy); }
       if (c.spin) {
         const a = c.spin * dt, dx = this.pos.x - c.cx, dz = this.pos.z - c.cz;
@@ -136,6 +137,11 @@ export class Player {
     // Gravity.
     if (this.state !== 'slam' || this.slamWait <= 0) {
       if (!this.grounded) this.vel.y -= g * dt;
+    }
+    // rising air under Dot's umbrella
+    this.lifted = false;
+    if (!this.grounded && inp.jumpHeld && this.state === 'normal') for (const w of world.winds) if (this.pos.y > w.y0 && this.pos.y < w.y1 && Math.hypot(this.pos.x - w.x, this.pos.z - w.z) < w.r) {
+      this.gliding = this.lifted = true; this.bounced = true; const v = Math.min(w.v, (w.y1 - this.pos.y) * 3); this.vel.y += (v - this.vel.y) * Math.min(1, dt * 6);
     }
     if (this.gliding) this.vel.y = Math.max(this.vel.y, -P.glideFall);
     this.vel.y = Math.max(this.vel.y, -P.maxFall);

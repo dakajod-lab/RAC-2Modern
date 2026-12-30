@@ -1,6 +1,6 @@
-// Makes a planet long: after its hand-written opening, adds acts of pieces picked from the planet's
-// features until the main route is long enough, steering around what is already built. Each act ends
-// with a crate yard and a checkpoint, and the last one with the portal.
+// Lays out a planet from its story: four parts, each with a plan of pieces, steering around what is
+// already built. Each part starts with a sign and a checkpoint and ends with a yard of crates. The last
+// one ends at the heart of the place, and the portal.
 import { rng } from './util.js';
 
 const CRATES = ['w3', 'w2 m1', 'w4', 'b1 w3', 'm2', 'w3 m1', 'w2 b1'];
@@ -37,13 +37,6 @@ function ops(b, R, L) {
   };
 }
 
-function pick(R, weights) {
-  const list = Object.entries(weights), total = list.reduce((s, [, w]) => s + w, 0);
-  let x = R() * total;
-  for (const [k, w] of list) { x -= w; if (x <= 0) return k; }
-  return list[0][0];
-}
-
 // Turn at a round hub to a direction with room ahead. Returns false if every way is blocked.
 function turn(b, R, prefer = 0) {
   const r = 5, base = [60, 90, 40, 120, 150];
@@ -60,39 +53,56 @@ function turn(b, R, prefer = 0) {
   return false;
 }
 
-export function extendLevel(b, L, target = 1320) {
-  const R = rng(L.genSeed ?? L.seed * 7919 + 13);
-  const O = ops(b, R, L);
-  const acts = 3;
-  const startY = b.route[0].p.y;
-  let lastTurn = 0;
-  for (let a = 0; a < acts; a++) {
-    const goal = b.mainLength + (target - b.mainLength) / (acts - a);
-    let guard = 0, fails = 0, straight = 0;
-    while (b.mainLength < goal && guard++ < 90) {
-      let name = pick(R, L.features);
-      // Wind through the land instead of running in a line: turn after a few pieces.
-      if (straight >= 2 + Math.floor(R() * 2)) name = 'turn';
-      const y = b.p.y - startY;
-      if (y < -8 && ['glide', 'hop', 'run', 'ring'].includes(name)) name = L.features.elevator ? 'elevator' : 'climb';
-      if (y > 30 && ['climb', 'elevator', 'bounce', 'ramp'].includes(name)) name = 'run';
-      if (name === 'yard' && R.chance(0.6)) name = 'run';
-      if (name === 'turn') {
-        const sign = R.chance(0.7) ? (lastTurn ? -lastTurn : 1) : (lastTurn || 1);
-        if (turn(b, R, sign)) { lastTurn = sign; straight = 0; }
-        else straight = 0;
-        continue;
-      }
-      const op = O[name]();
-      if (b.fits(b.p, b.yaw, op.len, op.hw, op.dy)) { op.go(); fails = 0; straight++; continue; }
-      // Blocked straight ahead: turn somewhere free and try again.
-      if (!turn(b, R)) { if (++fails > 6) break; }
-    }
-    const yard = O.yard();
-    if (!b.fits(b.p, b.yaw, yard.len, yard.hw)) turn(b, R);
-    yard.go();
-    b.checkpoint();
+// Lays out a story. A plan is a list of words, run in order: the ops above and in `places` below, with
+// options after a colon ('run:w3 m1', 'hop:3', 'press:2'), or ['hint', text]. The way turns by itself
+// after a few pieces and wherever something is in front.
+export function buildStory(b, L) {
+  const S = L.place, R = rng(L.genSeed ?? L.seed * 7919 + 13), O = ops(b, R, L), r = (a, c) => R.range(a, c), low = L.gravity < 1 ? 1.25 : 1;
+  const cr = (c) => { if (c && /[wmbg]\d/.test(c)) b.crates(c); };
+  let z = null, lastTurn = 0, since = 0; b.squeezed = [];
+  const ride = () => { const [v, t] = S.ride, len = r(42, 56), h = Math.round(r(-2, 3)), bend = (R.chance(0.5) ? 1 : -1) * r(4, 9); return { len: len + 10, hw: 4 + Math.abs(bend), dy: h, go: () => b.ride(len, h, bend, b.vehicles[v], t ? b.tracks[t] : null).floor(10, 8) }; };
+  const places = {
+    run: (c) => { const len = r(11, 17), w = r(7.5, 9), bridge = b.organic && !c && R.chance(0.45); return { len, hw: w / 2, dy: 0, go: () => { b.ground(len, bridge ? 6 : w, { bridge }); cr(c); if (R.chance(0.6)) b.nuts(4); } }; },
+    floor: (c) => { const len = r(11, 15); return { len, hw: 4.5, dy: 0, go: () => { b.floor(len, 8.4); cr(c); if (R.chance(0.6)) b.nuts(4); } }; },
+    gap: (d) => ({ len: d * low + 9, hw: 3.5, dy: 0, go: () => b.gap(d * low).ground(9, 7) }),
+    hop: (k) => { const steps = Array.from({ length: k }, () => [r(3.5, 5) * low, Math.round(r(-0.8, 1.0) * 10) / 10, r(5, 6.4)]); return { len: steps.reduce((q, [d, , e]) => q + d + e, 0), hw: 3.5, dy: steps.reduce((q, [, h]) => q + h, 0), go: () => steps.forEach(([d, h, e], n) => { b.gap(d, h).plat(e); if (n === k - 1 && R.chance(0.6)) b.crates('w2'); }) }; },
+    hall: () => { const len = r(24, 30); return { len, hw: 8, dy: 0, go: () => { b.hall(len, { w: 14, inside: z.inside || S.inside }).nuts(5); if (R.chance(0.7)) b.crates('w2', R.chance(0.5) ? 1 : -1, 0.2); } }; },
+    belt: () => { const len = r(15, 20); return { len, hw: 4, dy: 0, go: () => b.belt(len, 3.4).nuts(4) }; },
+    'belt-': () => { const len = r(13, 17); return { len, hw: 4, dy: 0, go: () => b.belt(len, -3.2).nuts(4) }; },
+    press: (n) => ({ len: n * 5.2 + 3, hw: 5, dy: 0, go: () => b.presses(n) }),
+    door: () => ({ len: 9, hw: 5, dy: 0, go: () => b.door(8) }),
+    lift: () => { const rise = r(7, 10); return { len: 17, hw: 4, dy: rise, go: () => b.lift(rise).floor(10, 8) }; },
+    ride,
+    secret: () => { const f = b.yaw, tryS = (sd) => { const p = b.at(6, 0), y = f - sd * Math.PI / 2; return b.fits(p.clone().addScaledVector({ x: Math.sin(y), y: 0, z: Math.cos(y) }, 5), y, 34, 5, 1, 1); }, sd = tryS(1) ? 1 : tryS(-1) ? -1 : 0; return { len: 12, hw: 4, dy: 0, bad: !sd, go: () => b.ground(12, 8).crates('w3').branch(sd || 1, (q) => q.gap(4).plat(5).gap(4.5, 1).plat(5).crates('w2').gap(4).plat(6).gear()) }; },
+  };
+  const make = (word) => { const [n, arg] = word.split(':'), f = places[n]; if (f) return f(arg === undefined ? (n === 'hop' ? 3 : n === 'press' ? 3 : n === 'gap' ? 4 : null) : /^[\d.]+$/.test(arg) ? +arg : arg); return O[n](); };
+  const swing = () => { const sign = R.chance(0.72) ? (lastTurn ? -lastTurn : R.chance(0.5) ? 1 : -1) : lastTurn || 1; if (turn(b, R, sign)) { lastTurn = sign; since = 0; return true; } return false; };
+  const lay = (word) => {
+    let op = make(word); if (since >= 2 + Math.floor(R() * 2)) { swing(); op = make(word); }
+    for (let k = 0; k < 5; k++) { if (!op.bad && b.fits(b.p, b.yaw, op.len, op.hw, op.dy)) { op.go(); since++; return; } if (!swing()) { b.floor(8, 7); } op = make(word); }
+    b.squeezed.push(word); op.go(); since++;
+  };
+  b.start(16, 12);
+  S.zones.forEach((q, n) => {
+    z = q; b.zones.push({ ...q, n, from: b.capsules.length });
+    if (n) { if (!b.fits(b.p, b.yaw, 11, 5)) swing(); }
+    b.gate(q.name, n + 1, 10, 8); const g = b.last; b.out.zones.push({ n, name: q.name, say: q.say, pos: { x: g.cx, y: g.y, z: g.cz } }); if (n) b.checkpoint(); since++;
+    for (const it of q.plan) { if (Array.isArray(it)) b.hint(it[1]); else lay(it); }
+    if (n < 3) { const y = O.yard(); if (!b.fits(b.p, b.yaw, y.len, y.hw)) swing(); y.go(); }
+  });
+  // the finale
+  const F = S.final, ahead = (d) => b.p.clone().add({ x: Math.sin(b.yaw) * d, y: 0, z: Math.cos(b.yaw) * d });
+  b.floor(9, 8); b.checkpoint();
+  if (F.kind === 'spiral') {
+    const R0 = 9.3 / (2 * Math.sin((Math.PI * 0.98) / 9)), mid = (d) => b.p.clone().add({ x: Math.cos(b.yaw) * d * R0, y: 0, z: -Math.sin(b.yaw) * d * R0 });
+    let dir = F.dir, ok = false; for (let k = 0; k < 9 && !ok; k++) { for (const d of [F.dir, -F.dir]) if (!ok && b.clearCircle(mid(d), R0 + 5, 3)) { dir = d; ok = true; } if (!ok) { if (!turn(b, R, k % 2 ? 1 : -1)) b.floor(10, 7); else if (k % 3 === 2) b.floor(14, 7); } }
+    if (!ok) b.squeezed.push('spiral'); b.spiral({ dir, steps: 9, dy: 1, bounces: [2, 6], tower: F.tower, top: 17 });
+  } else {
+    let ok = false; for (let k = 0; k < 9 && !ok; k++) { if (b.fits(b.p, b.yaw, 14, 4) && b.fits(ahead(15), b.yaw, 31, 13)) ok = true; else if (!turn(b, R, k % 2 ? 1 : -1)) b.floor(10, 7); }
+    if (!ok) b.squeezed.push('arena'); b.gap(4); b.plat(19, { built: true });
   }
-  if (!b.fits(b.p, b.yaw, 20, 5)) turn(b, R);
-  b.gap(4).ground(18, 11).crates('w3 g1', -1, 0.3).goal();
+  b.heart(S.heart, null); const H = b.out.heart, q = H.pos;
+  if (F.over) F.over(b, q); if (F.behind) { const [fn, d, rad] = F.behind; const m = q.clone().add({ x: Math.sin(b.yaw) * d, y: 0, z: Math.cos(b.yaw) * d }); b.keep.push({ x: m.x, z: m.z, r: rad }); fn(b, q); }
+  const tall = F.kind === 'spiral'; H.view = b.lookBack(q, tall ? 17 : 15, tall ? 5 : 5, 9, tall ? 5 : 11); H.say = F.say;
+  b.goal(q.clone().add({ x: Math.sin(b.yaw) * 5.6, y: 0, z: Math.cos(b.yaw) * 5.6 }));
 }

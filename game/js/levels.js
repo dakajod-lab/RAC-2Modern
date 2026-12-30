@@ -5,6 +5,8 @@ import * as K from './kit.js';
 import * as W from './wonders.js';
 import { V } from './builder.js';
 import { mat } from './util.js';
+import { STORIES } from './stories.js';
+import { buildStory } from './generator.js';
 
 const { rock, lamp, iceSpike, pipe, island, domeHut } = S;
 const { bush, leafPlant, spikes, pebbles, crag, bandLamp } = K;
@@ -55,7 +57,7 @@ function skyIslands(b, box, rnd, n, top) {
 
 export const LEVELS = [
   {
-    id: 'vindhem', land: { rim: 55, towns: 4,
+    id: 'vindhem', genSeed: 1, land: { rim: 55, towns: 4,
       top: 0xd0a838, top2: 0xe4c050, top3: 0xa09a38, cliff: 0xcc8078, cliff2: 0x9a5c6c, cliff3: 0xe4a490, low: 0xd8b890, terrace: 6,
       flat(b, q, rnd, far) {
         const k = rnd();
@@ -78,7 +80,7 @@ export const LEVELS = [
         part(b, q, yaw, 5, 5, (x, y, z) => pinwheel(b, x, y, z, 0.8, rnd, yaw));
       },
     },
-    features: { run: 3, hop: 3, longjump: 2, climb: 2, ramp: 1, mover: 2, glide: 1, yard: 1, turn: 2 }, name: 'Vindhem', blurb: 'En blåsig guldäng med husstora maskrosor och båtar som blivit hem.',
+    name: 'Vindhem',
     detail: { ground: { top: 'lawn', side: 'crag', scale: 0.16, sideScale: 0.09, strength: 0.7 } },
     style: 'island', seed: 11, gravity: 1,
     sky: { top: 0x1478a8, horizon: 0x9ce4dc, bottom: 0xb8ece0, sun: 0xfff0c0, clouds: { lit: 0xfff6ea, shade: 0xa8c4d8, cover: 0.46, alpha: 1, band: 0xfff0e0, bandAlpha: 0.7, scale: 0.7 } },
@@ -100,24 +102,6 @@ export const LEVELS = [
       else pebbles(b.B, q.x, q.y, q.z, rnd, 0xc09a8a);
     },
     vista() {},
-    script(b) {
-      b.start(16, 12)
-        .ground(14, 8).hint('Spring med vänster spak och hoppa med ✕ (mellanslag).').crates('w3').nuts(4)
-        .gap(3).ground(10, 7).crates('w2', 1)
-        .gap(3.5, 1).ground(10, 7).hint('Slå sönder lådor med □ (J). Muttrarna sugs till dig.').crates('w4', -1)
-        .corner(-45, 5)
-        .ground(14, 7).checkpoint()
-        .stairs(4, 0.7, 2, 5)
-        .ground(12, 8).crates('m1 w3').hint('Metallådor tål två slag. Stigen åt sidan leder till något glänsande.')
-        .branch(1, (s) => s.gap(4).plat(5).gap(4.5, 1).plat(5).crates('w2').gap(4).plat(6).gear())
-        .gap(6.5).ground(10, 7).crates('w3').hint('Långt hopp? Tryck ✕ en gång till i luften för dubbelhopp.')
-        .mover(13, 4, 4.5).ground(12, 7).crates('w3 b1').hint('Röda lådor smäller efter en stund. Håll avstånd!')
-        .checkpoint()
-        .gap(4, -1).ground(8, 7)
-        .corner(50, 5)
-        .ramp(10, 3, 5).ground(12, 8).crates('w4 g1').hint('Håll in ✕ när du faller, så glider du med Dot.')
-        .gap(10, -3).ground(14, 9).nuts(5);
-    },
   },
   {
     id: 'sandara', land: { terrace: 5, rim: 60, towns: 2,
@@ -132,7 +116,7 @@ export const LEVELS = [
         part(b, q, yaw, -5, 5, (x, y, z) => { tubes(b.B, x, y, z, 1.2, rnd); b.solid(V(x, y, z), 0.9, 2); });
       },
     },
-    features: { run: 3, hop: 2, longjump: 2, rail: 3, bounce: 2, mover: 1, climb: 1, yard: 1, turn: 2 }, name: 'Sandara', blurb: 'Ett hav som torkat ut. Kvar står korallträd, jätteben och snäckor att bo i.',
+    name: 'Sandara',
     detail: { ground: { top: 'sand', side: 'crag', scale: 0.12, sideScale: 0.085, strength: 0.6 } },
     style: 'island', seed: 23, gravity: 1,
     sky: { top: 0x146a88, horizon: 0xf6a684, bottom: 0xf4b090, sun: 0xfff0d0, clouds: { lit: 0xffe8dc, shade: 0xb08aa8, cover: 0.52, alpha: 0.9, band: 0xffd0c0, bandAlpha: 0.7, scale: 0.7 } },
@@ -154,24 +138,6 @@ export const LEVELS = [
       else pebbles(b.B, q.x, q.y, q.z, rnd, 0xf6e6d6);
     },
     vista() {},
-    script(b) {
-      b.start(16, 12)
-        .ground(12, 8).crates('w3').nuts(4)
-        .gap(4).ground(10, 7).crates('w2 m1')
-        .gap(4.5, 0.8).plat(6)
-        .gap(4.5, 0.8).plat(6).crates('w2')
-        .gap(4).ground(12, 7).checkpoint().hint('Hoppa upp på rälsen så glider du. Hoppa av med ✕.')
-        .rail(30, -2, 4).ground(14, 8).crates('w4 b1')
-        .corner(60, 5)
-        .ground(10, 7).hint('Studsplattor skickar dig högt upp.').bounce(5)
-        .ground(14, 8).crates('m2 w2')
-        .branch(-1, (s) => s.gap(4).plat(5).gap(5, 1).plat(5).crates('w2').gap(5, 0.5).plat(6).gear())
-        .gap(5).ground(10, 7).checkpoint()
-        .rail(36, -1, -6).ground(12, 8).crates('w3 g1')
-        .corner(-50, 5)
-        .mover(14, 4.5, 5).ground(10, 7)
-        .gap(4.5, 1).ground(8, 7).crates('b1 w2').gap(4.5, 1).ground(16, 9).crates('w4');
-    },
   },
   {
     id: 'mossmyr', land: { rim: 40, terrace: 3, towns: 2,
@@ -187,7 +153,7 @@ export const LEVELS = [
         part(b, q, yaw, 5, 5, (x, y, z) => cupFlower(b.B, x, y, z, 1, rnd));
       },
     },
-    features: { run: 2, hop: 3, mover: 3, spinner: 2, bounce: 2, ring: 2, climb: 1, yard: 1, turn: 2 }, name: 'Mossmyr', blurb: 'Ett nattligt träsk där växterna är lyktor och folk bor i kittlar.',
+    name: 'Mossmyr',
     detail: { ground: { top: 'moss', side: 'crag', scale: 0.2, sideScale: 0.1, strength: 0.6 } },
     weather: { rain: { color: 0xa8c8f0, opacity: 0.16, wind: [2, 0.6] }, smoke: 0xb0b0d8 },
     style: 'island', seed: 37, gravity: 1, stars: true,
@@ -209,21 +175,6 @@ export const LEVELS = [
       else pebbles(b.B, q.x, q.y, q.z, rnd, 0x7a749a);
     },
     vista() {},
-    script(b) {
-      b.start(16, 12)
-        .ground(12, 8).crates('w3').nuts(4)
-        .gap(3.5).plat(6).gap(3.5, 0.6).plat(6).crates('w2')
-        .gap(4).ground(12, 7).checkpoint()
-        .mover(14, 4, 4).plat(5).mover(14, 4, 5, 1).ground(10, 7).crates('w3 b1')
-        .spinner(4.5, 0.7)
-        .ground(12, 8).crates('m1 w3')
-        .branch(1, (s) => s.gap(5).plat(5).bounce(4).plat(6).crates('w2').gap(4).plat(5).gear())
-        .gap(4.5, 1).ground(10, 7).checkpoint()
-        .bounce(5).ground(12, 8).crates('w4 g1').hint('Tryck R1 (E) nära en ring, så svingar du dig över.')
-        .corner(-60, 5)
-        .ring(14, 0).ground(12, 8).crates('w3')
-        .gap(5, -1).plat(6).gap(5, 0).plat(6).gap(5, 1).ground(16, 9).crates('m1 w2');
-    },
   },
   {
     id: 'frostheim', land: { terrace: 5, rim: 70, towns: 2,
@@ -238,7 +189,7 @@ export const LEVELS = [
         part(b, q, yaw, -5, 5, (x, y, z) => { snowPine(b.B, x, y, z, 1, rnd); b.solid(V(x, y, z), 0.4, 4); });
       },
     },
-    features: { run: 2, hop: 2, spinner: 3, ring: 3, rail: 2, elevator: 1, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Frostheim', blurb: 'En storm som frös mitt i en våg, i rosa morgonljus.',
+    name: 'Frostheim',
     detail: { ground: { top: 'snow', side: 'crag', scale: 0.14, sideScale: 0.09, strength: 0.4 } },
     weather: { smoke: 0xfff0f0 },
     style: 'island', seed: 41, gravity: 1,
@@ -260,26 +211,10 @@ export const LEVELS = [
       else pebbles(b.B, q.x, q.y, q.z, rnd, 0x9ac8d4);
     },
     vista(b, box, rnd) { scatter(b, box, rnd, 9, 0, 70, (x, y, z) => iceWave(b.B, x, y - 6, z, 5 + rnd() * 3, rnd() * 6, rnd), 24); },
-    script(b) {
-      b.start(16, 12)
-        .ground(12, 8).crates('w3').nuts(4)
-        .gap(4).ground(10, 7)
-        .spinner(4.5, 0.9).ground(10, 7).crates('w3').checkpoint()
-        .ring(16, 0).ground(12, 8).crates('m2 w2')
-        .corner(70, 5)
-        .gap(5, 1).plat(6).gap(5, 1).plat(6).crates('w2 b1')
-        .gap(4).ground(12, 8).checkpoint()
-        .rail(40, -3, 6).ground(12, 8).crates('w4')
-        .branch(-1, (s) => s.spinner(4, 1.1).plat(6).ring(14, 1).plat(6).gear())
-        .elevator(6, 5).ground(12, 8).crates('w3 g1')
-        .corner(-40, 5)
-        .ring(15, -1).ground(10, 7)
-        .gap(6.5, 0).ground(16, 9).crates('w3');
-    },
   },
   {
     id: 'aurelia', land: { mode: 'city', style: 'porcelain' },
-    features: { run: 2, hop: 2, elevator: 3, rail: 3, mover: 2, climb: 2, ring: 1, yard: 1, turn: 2 }, name: 'Aurelia', blurb: 'En storstad av porslin. Spruckna torn lagas med guld, och bilarna är koppar.',
+    name: 'Aurelia',
     detail: { deck: { top: 'tile', side: 'flat', scale: 0.16, strength: 0.5, rough: 0.6, metal: 0 } },
     style: 'slab', seed: 53, gravity: 1,
     sky: { top: 0x1f62c4, horizon: 0xa8d8f4, bottom: 0xb8e0f0, sun: 0xfffbe0, clouds: { lit: 0xffffff, shade: 0xb0c4dc, cover: 0.46, alpha: 1, band: 0xfff4d8, bandAlpha: 0.7, scale: 0.7 } },
@@ -300,21 +235,6 @@ export const LEVELS = [
       else { for (let i = 0; i < 3; i++) b.B.add(S.geo.box, 'gloss', mat([q.x + Math.cos(i * 2.1) * 0.36, q.y + 0.24, q.z + Math.sin(i * 2.1) * 0.36], [0, i * 1.1, 0], 0.5), 0xfdfaf2); b.solid(q, 0.6, 0.5); }
     },
     vista() {},
-    script(b) {
-      b.start(16, 12)
-        .ground(14, 8).crates('w3').nuts(4)
-        .gap(4).ground(10, 6).gap(4, 1).ground(10, 6).crates('m2')
-        .elevator(6, 5).ground(12, 8).checkpoint()
-        .rail(36, 0, -5).ground(12, 8).crates('w4 b1')
-        .corner(-90, 5)
-        .mover(14, 4, 4).ground(10, 6).mover(14, 4, 4.5, 1.5).ground(12, 8).crates('m1 w3')
-        .branch(1, (s) => s.gap(4).plat(5).elevator(5, 4.5).plat(6).ring(14, 0).plat(6).gear())
-        .checkpoint()
-        .stairs(5, 0.6, 1.8, 5).ground(10, 7)
-        .rail(44, -4, 8).ground(12, 8).crates('w3 g1')
-        .corner(60, 5)
-        .gap(5, 1).plat(5).gap(5, 1).plat(5).gap(5, 0).ground(18, 10).crates('w4');
-    },
   },
   {
     id: 'glodverket', genSeed: 4, land: { terrace: 5, rim: 60, sea: true, base: 3, towns: 2,
@@ -329,7 +249,7 @@ export const LEVELS = [
         part(b, q, yaw, 5, 6, (x, y, z) => { basalt(b.B, x, y, z, 0.6, rnd, 0x50525e, 0xff7a24); b.solid(V(x, y, z), 1.4, 3); });
       },
     },
-    features: { run: 2, hop: 2, mover: 3, spinner: 2, elevator: 2, rail: 2, ring: 1, climb: 1, yard: 1, turn: 2 }, name: 'Glödverket', blurb: 'En smedja av jättekugghjul, basaltpelare och rinnande metall.',
+    name: 'Glödverket',
     detail: { ground: { top: 'regolith', side: 'crag', scale: 0.14, sideScale: 0.08, strength: 0.7 }, deck: { top: 'panel', strength: 0.5, rough: 0.5, metal: 0.35 } },
     weather: { smoke: 0x5a5a64 },
     style: 'slab', seed: 67, gravity: 1,
@@ -354,21 +274,6 @@ export const LEVELS = [
     vista(b, box, rnd) {
       scatter(b, box, rnd, 7, 0, 80, (x, y, z) => { const r = 14 + rnd() * 10; bigGear(b, x, y - 2, z, r, rnd() * 6, 0.5 / r, [0x8a5a44, 0x3a6664][Math.floor(rnd() * 2)]); }, 30);
     },
-    script(b) {
-      b.start(16, 12)
-        .ground(12, 8).crates('w3').nuts(4)
-        .gap(4).ground(8, 6).gap(4.5).ground(8, 6).crates('m2 w1')
-        .mover(14, 4, 3.5).ground(10, 7).checkpoint()
-        .spinner(4.5, 1.2).ground(10, 7).crates('b2 w3')
-        .corner(80, 5)
-        .rail(40, 2, -6).ground(12, 8).crates('m2 w2')
-        .elevator(7, 5).ground(10, 7).checkpoint()
-        .branch(-1, (s) => s.gap(5).plat(5).gap(5, 1).plat(5).mover(13, 4, 4).plat(6).gear())
-        .gap(5, 1).ground(8, 6).gap(5, -1).ground(8, 6).crates('w3 b1')
-        .corner(-70, 5)
-        .ring(16, 0).ground(10, 7).crates('w3 g1')
-        .mover(15, 4, 4.5).ground(16, 10).crates('m1 w3');
-    },
   },
   {
     id: 'korallrev', land: { rim: -30, terrace: 5, towns: 2,
@@ -384,7 +289,7 @@ export const LEVELS = [
         part(b, q, yaw, -4, 6, (x, y, z) => anemone(b.B, x, y, z, 1.2, rnd));
       },
     },
-    features: { run: 2, hop: 3, mover: 2, bounce: 2, ring: 3, rail: 2, glide: 1, climb: 1, yard: 1, turn: 2 }, name: 'Korallrev', blurb: 'Ett rev ovanför ytan, där maneter och fiskstim simmar i luften.',
+    name: 'Korallrev',
     detail: { ground: { top: 'lawn', side: 'crag', scale: 0.12, sideScale: 0.11, strength: 0.65 } },
     style: 'island', seed: 79, gravity: 1,
     sky: { top: 0x1a78a8, horizon: 0xc0f0e4, bottom: 0xd8f8ec, sun: 0xfff8dc, clouds: { lit: 0xffffff, shade: 0x8ab8d0, cover: 0.5, alpha: 0.95, band: 0xffe0dc, bandAlpha: 0.6, scale: 0.7 } },
@@ -410,19 +315,6 @@ export const LEVELS = [
         if (n % 9 === 4) fs.push({ x: r.p.x, y: r.p.y + 7 + rnd() * 6, z: r.p.z, rx: 22 + rnd() * 26, rz: 18 + rnd() * 22, up: 2.5, n: b.quality === 'high' ? 46 : 20, w: 3.4, s: 0.5 + rnd() * 0.35, v: 5 + rnd() * 3, color: [0xffa050, 0xffe070, 0xff8aa8, 0x90e8e0][Math.floor(rnd() * 4)] }); }
       jellyfish(b, js); shoals(b, fs);
     },
-    script(b) {
-      b.start(16, 12)
-        .ground(12, 8).crates('w3').nuts(4)
-        .gap(4).plat(6).gap(4.5).plat(6).crates('w2')
-        .gap(4).ground(12, 8).checkpoint()
-        .mover(16, 4.5, 5).ground(10, 7).crates('w3 b1')
-        .bounce(6).ground(12, 8).crates('m1 w3')
-        .ring(16, -2).ground(12, 8).checkpoint()
-        .branch(1, (s) => s.gap(5, -1).plat(5).gap(6, 0).plat(5).crates('w2').gap(6, 1).plat(6).gear())
-        .rail(38, -2, 7).ground(12, 8).crates('w4 g1')
-        .corner(-60, 5)
-        .gap(6, 0).plat(5).mover(14, 4, 4).plat(6).gap(5, 1).ground(16, 10).crates('w3');
-    },
   },
   {
     id: 'kristall', land: { terrace: 4, rim: -40, towns: 2,
@@ -437,7 +329,7 @@ export const LEVELS = [
         part(b, q, yaw, 0, -2.2, (x, y, z) => starLamp(b.B, x, y, z, 1.4, 0xffe0a0));
       },
     },
-    features: { run: 2, hop: 2, spinner: 3, elevator: 2, ring: 3, rail: 2, climb: 1, yard: 1, turn: 2 }, name: 'Kristallgrottan', blurb: 'Insidan av en jättesten, fodrad med honungsgula kristaller.',
+    name: 'Kristallgrottan',
     detail: { ground: { top: 'regolith', side: 'crag', scale: 0.16, sideScale: 0.09, strength: 0.7 } },
     style: 'island', seed: 83, gravity: 1, stars: true,
     sky: { top: 0x0a1c26, horizon: 0x2f6a70, bottom: 0x4a8a84, sun: 0xffe0a0, clouds: { alpha: 0, bandAlpha: 0, nebula: 0xa06020 } },
@@ -458,26 +350,10 @@ export const LEVELS = [
     vista(b, box, rnd) {
       scatter(b, box, rnd, 14, 5, 90, (x, y, z) => { b.B.far = false; geode(b.B, x, y - 12 + rnd() * 10, z, 4 + rnd() * 4, rnd() * 6, rnd); b.B.far = true; }, 26);
     },
-    script(b) {
-      b.start(16, 12)
-        .ground(12, 8).crates('w3').nuts(4)
-        .gap(4.5).plat(6).gap(4.5, 1).plat(6)
-        .spinner(4.5, 1.0).ground(10, 7).checkpoint()
-        .elevator(6, 5).ground(10, 7).crates('m2 w2')
-        .ring(16, 0).plat(6).ring(16, 0).ground(12, 8).crates('w3 b1')
-        .corner(90, 5)
-        .ground(8, 7).checkpoint()
-        .spinner(5, -1.2).spinner(4, 1.4).ground(12, 8).crates('w4 g1')
-        .branch(-1, (s) => s.gap(5).plat(5).elevator(6, 4.5).plat(5).gap(5).plat(6).gear())
-        .rail(40, -3, -6).ground(12, 8).crates('m1 w2')
-        .corner(-60, 5)
-        .gap(6, 1).plat(5).gap(6, 0).ground(16, 10).crates('w3');
-    },
   },
   {
     id: 'neonia', land: { mode: 'city', style: 'radio' },
-    features: { run: 2, hop: 2, rail: 3, mover: 3, elevator: 2, ring: 2, spinner: 1, yard: 1, turn: 2 },
-    name: 'Neonia', blurb: 'En stad av radiorör, högtalare och skivspelare som pulserar i takt med musiken.',
+    name: 'Neonia',
     detail: { deck: { top: 'panel', side: 'panel', scale: 0.2, strength: 0.5, rough: 0.5, metal: 0.1 } },
     style: 'slab', seed: 131, gravity: 1,
     sky: { top: 0x123e5c, horizon: 0xf4b080, bottom: 0xe8906a, sun: 0xffe8a8, clouds: { lit: 0xffe0a8, shade: 0x8a7a70, cover: 0.44, alpha: 0.9, band: 0xffc888, bandAlpha: 0.7, scale: 0.8 } },
@@ -498,18 +374,6 @@ export const LEVELS = [
       else for (let i = 0; i < 5; i++) b.B.add(S.geo.torus, 'metal', mat([q.x, q.y + 0.1 + i * 0.17, q.z], [Math.PI / 2, 0, 0], [0.5, 0.5, 1.2]), 0xd08a4c);
     },
     vista() {},
-    script(b) {
-      b.start(16, 12)
-        .ground(14, 8).crates('w3').nuts(4).hint('Akta trafiken! Bilarna flyger mellan tornen.')
-        .gap(4).ground(10, 7).gap(4.5, 1).ground(10, 7).crates('m2 w1')
-        .mover(15, 4.5, 4.5).ground(12, 8).checkpoint()
-        .rail(44, -2, 8).ground(12, 8).crates('w4 b1')
-        .corner(-80, 5)
-        .elevator(7, 5).ground(10, 7)
-        .branch(1, (s) => s.gap(5).plat(5).ring(15, 0).plat(5).gap(5, 1).plat(6).gear())
-        .ring(16, 0).ground(12, 8).crates('w3 g1')
-        .mover(15, 4, 4, 1.5).ground(14, 9).crates('m1 w3');
-    },
   },
   {
     id: 'station', land: { terrace: 4, rim: -40, towns: 2,
@@ -524,7 +388,7 @@ export const LEVELS = [
         part(b, q, yaw, -4, 6, (x, y, z) => starLamp(b.B, x, y, z, 1.2));
       },
     },
-    features: { run: 2, hop: 2, longjump: 2, spinner: 2, rail: 3, elevator: 2, ring: 2, mover: 2, bounce: 1, yard: 1, turn: 2 }, name: 'Stjärnstationen', blurb: 'Ett planetarium på en asteroid, där planeterna far förbi på mässingsarmar.',
+    name: 'Stjärnstationen',
     detail: { ground: { top: 'regolith', side: 'crag', scale: 0.16, sideScale: 0.09, strength: 0.65 }, deck: { top: 'panel', strength: 0.35, rough: 0.35, metal: 0.4 } },
     style: 'slab', seed: 101, gravity: 0.72, stars: true,
     sky: { top: 0x05061c, horizon: 0x3a2a6a, bottom: 0x5a3a7a, sun: 0xfff0d0, clouds: { alpha: 0, bandAlpha: 0, nebula: 0x7a3a8a } },
@@ -547,21 +411,8 @@ export const LEVELS = [
       const c = box.getCenter(V()); orrery(b, c.x, box.max.y + 34, c.z, 9, 0.035); // the great one, turning over everything
       scatter(b, box, rnd, 18, 30, 160, (x, y, z) => rock(b.B, x, y - 20 + rnd() * 60, z, 3 + rnd() * 5, rnd, 0x8a80a0), 14);
     },
-    script(b) {
-      b.start(16, 12)
-        .ground(12, 8).crates('w3').nuts(4).hint('Låg gravitation här: du hoppar högre och längre.')
-        .gap(6).ground(10, 6).gap(6, 1.5).ground(10, 6).crates('m2 w2')
-        .spinner(5, 1.0).ground(10, 7).checkpoint()
-        .rail(40, 0, 6).ground(12, 8).crates('w4 b1')
-        .elevator(7, 5).ground(10, 7)
-        .ring(16, 0).ground(10, 7).checkpoint()
-        .corner(-90, 5)
-        .mover(15, 4, 4).ground(8, 6)
-        .spinner(4.5, -1.3).ground(10, 7).crates('m2 w2')
-        .branch(1, (s) => s.gap(6, 1).plat(5).gap(6, 1).plat(5).ring(15, 0).plat(6).gear())
-        .rail(50, -3, -8).ground(12, 8).crates('w4 g1').checkpoint()
-        .corner(60, 5)
-        .gap(7, 2).plat(5).gap(7, 0).plat(5).bounce(6).ground(18, 12).crates('w4 m1');
-    },
   },
 ];
+
+// What has happened there, and what to do about it.
+for (const L of LEVELS) { L.place = STORIES[L.id]; L.script = (b) => buildStory(b, L); }

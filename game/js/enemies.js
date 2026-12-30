@@ -44,6 +44,7 @@ function part(parent, geo, mat, p = [0, 0, 0], s = 1, r = [0, 0, 0]) {
 }
 const node = (parent, p = [0, 0, 0]) => { const g = new THREE.Group(); g.position.set(...p); parent.add(g); return g; };
 // What every kind has: a skin that can flash, stars, "!", eyes with lids.
+export const foeBody = (id) => { makeSkramla(id); return cache.get('skramla' + id).body; };
 function base(id) {
   const root = new THREE.Group(), body = node(root), skin = rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1 }), 0xfff4e8, 0.3), [a, b, c] = pal(id);
   const plain = (col, o = {}) => rim(new THREE.MeshStandardMaterial({ color: col, roughness: 0.4, ...o }), 0xfff4e8, 0.25);
@@ -235,7 +236,7 @@ export class Enemies {
     for (const e of this.list) {
       if (e.dead) continue; const dx = hero.pos.x - e.pos.x, dz = hero.pos.z - e.pos.z, d = Math.hypot(dx, dz), dyH = hero.pos.y - e.floorY;
       e.asleep = d > 48; e.rig.root.visible = e.shade.visible = d < 70; if (e.asleep) continue;
-      const r = e.rig, sees = hero.alive && dyH > -1.5 && dyH < 5, to = Math.atan2(dx, dz), old = V().copy(e.pos), oldSpeed = e.speed; r.t += dt; e.st += dt; e.cool -= dt; e.turn *= Math.exp(-dt * 6);
+      const r = e.rig, sees = !this.calm && hero.alive && dyH > -1.5 && dyH < 5, to = Math.atan2(dx, dz), old = V().copy(e.pos), oldSpeed = e.speed; r.t += dt; e.st += dt; e.cool -= dt; e.turn *= Math.exp(-dt * 6);
       if (e.state === 'hurt') { e.vel.multiplyScalar(Math.exp(-dt * 6)); if (e.kind === 'surran') { e.pos.addScaledVector(e.vel, dt); } else { this.walk(e, e.vel.x * dt, e.vel.z * dt); e.pos.y = lerp(e.pos.y, e.floorY, Math.min(1, dt * 14)); } if (e.st > 0.4) { this.set(e, e.kind === 'surran' ? 'rise' : 'idle'); e.cool = 0.4; } }
       else if (e.state === 'die') { e.vel.y -= this.gravity * dt; e.pos.addScaledVector(e.vel, dt); r.body.rotation.x -= e.spin * dt; if (e.st > e.dur) { this.fx.burst(e.pos.clone().add(V(0, 0.4, 0)), pal(this.id)); this.fx.drop(e.pos.clone().add(V(0, 0.5, 0)), e.K.nuts); e.dead = true; this.scene.remove(r.root); this.scene.remove(e.shade); continue; } }
       else this[e.kind](e, dt, { d, to, sees, hero, dx, dz });

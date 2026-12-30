@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { LEVELS } from './levels.js';
 import { Builder } from './builder.js';
-import { extendLevel } from './generator.js';
 import { Player, P } from './player.js';
 import { makeDot, animateDot, makeCrateMesh, makeNut } from './models.js';
 import { makeHero, animateHero } from './nilo.js';
@@ -267,8 +266,8 @@ function loadLevel(i) {
 
   setFurLayers(Q.fur); setSkyLight(L);
   const b = new Builder(scene, L, tex, L.seed, Q.fine ? 'high' : 'low');
+  b.eye = cam.pos; b.view = camera.position; b.world.hero = player;
   L.script(b);
-  extendLevel(b, L);
   b.finish();
   if (b.warnings.length) console.warn(L.id, b.warnings);
   // Haze low down, measured from the route's lowest point.
@@ -326,7 +325,7 @@ function loadLevel(i) {
   G = {
     i, L, scene, sky, sun, hemi, world, out, crates, nuts, loose: [], debris: [], sparks: [], spinning, particles, floor, envRT, rain, smoke,
     stats: { nuts: 0, crates: 0, total: crates.length, gear: false, time: 0, foes: 0, foesTotal: 0 }, hp: MAX_HP, safe: 0, peaceful: PEACE,
-    hintsShown: new Set(), done: false, fade: 0, streak: 0, streakT: 0, route: b.route, city: b.city, live: b.live, spots: b.settleSpots || [], grand: b.grand, lod: b.lod, capsules: b.capsules,
+    hintsShown: new Set(), done: false, fade: 0, streak: 0, streakT: 0, route: b.route, city: b.city, live: b.live, spots: b.settleSpots || [], grand: b.grand, areas: b.areas, lod: b.lod, power: b.power, zone: -1, cine: null, open: !out.heart, rocket: b.rocket, capsules: b.capsules,
   };
   G.enemies = new Enemies(scene, b, L, i, {
     spark, dust, sound: (n) => audio.play(n), hurt: hurtHero,
@@ -344,7 +343,9 @@ function loadLevel(i) {
   auto.settle(2);
   audio.song(L.music);
   hud(true);
-  banner(L.name, L.blurb);
+  if (out.goal && out.heart) out.goal.mesh.root.visible = false;
+  $('mission').textContent = ''; $('say').classList.remove('on'); talk.length = 0; talkT = 0;
+  banner(L.name, L.place.title);
   return G;
 }
 
@@ -386,6 +387,49 @@ function spawnHeart(pos) {
   G.loose.push({ mesh: m, pos: pos.clone(), vel: new THREE.Vector3(0, 6, 0), age: 0, value: 0, heart: true });
 }
 
+// ---------- the place: buttons, doors, presses and the heart ----------
+const talk = []; let talkT = 0;
+function say(text) { if (text) talk.push(text); }
+function hitSwitches(center, radius) {
+  const list = G.out.heart ? [...G.out.switches] : G.out.switches;
+  for (const s of list) {
+    if (s.done || Math.hypot(s.pos.x - center.x, s.pos.z - center.z) > radius + (s.r || 0.5) || Math.abs(s.pos.y - center.y) > 2) continue;
+    s.hits++; s.wob = 0.35; cam.shake = Math.max(cam.shake, 0.2); input.rumble(0.7, 0.5, 140);
+    for (let i = 0; i < 8; i++) spark(s.pos.clone().add(new THREE.Vector3(0, s.heart ? 1.9 : 1.1, 0)), i % 2 ? 0xffd34a : 0xffffff, 0.8);
+    if (s.heart) { const l = s.lamps[s.hits - 1]; if (l) l.material.color.set(0x7ff4a8); }
+    if (s.hits >= s.need) { s.done = true; if (s.heart) wake(s); else { s.cap.material.color.set(0x5ae08a); s.cap.material.emissive.set(0x2ac060); audio.play('door'); s.onHit(); } } else audio.play('strike', s.hits);
+    if (s.done && s.heart) audio.play('power'); else if (s.heart) audio.play('strike', s.hits);
+  }
+}
+// The heart starts. The camera shows what happens, and then the portal opens.
+function wake(h) {
+  G.cine = { t: 0, dur: 7.5, view: h.view }; G.enemies.calm = true; say(h.say); $('mission').textContent = '';
+  for (let i = 0; i < 26; i++) spark(h.pos.clone().add(new THREE.Vector3(0, 2, 0)), [0xffd34a, 0x7ff4ff, 0xffffff][i % 3], 1.3, 1, new THREE.Vector3((Math.random() - 0.5) * 12, Math.random() * 10, (Math.random() - 0.5) * 12));
+}
+function updatePlace(dt) {
+  for (const s of G.out.switches) if (s.wob > 0) { s.wob -= dt; const k = Math.max(0, s.wob); if (s.heart) { s.core.scale.set(1 + Math.sin(k * 40) * k * 0.3, 1 - Math.sin(k * 40) * k * 0.3, 1 + Math.sin(k * 40) * k * 0.3); } else { s.head.rotation.z = Math.sin(k * 45) * k * 0.5; s.cap.position.z = s.done ? 0.02 : 0.14 - k * 0.3; } }
+  for (const d of G.out.doors) if (d.on && d.open < 1) { d.open = Math.min(1, d.open + dt * 1.1); const e = d.open < 0.12 ? Math.sin(d.open / 0.12 * 3.14) * -0.02 : 1 - (1 - (d.open - 0.12) / 0.88) ** 3; for (const l of d.leaves) l.g.position.copy(l.home).addScaledVector(d.side, l.s * (d.w + 0.1) * Math.max(-0.02, e)); }
+  for (const p of G.out.presses) {
+    const u = ((time + p.phase) % p.period) / p.period, d = p.c.distanceTo(player.pos); let y = p.up, sh = 0, hot = 0;
+    if (u > 0.5 && u < 0.66) { sh = 1; hot = 1; } else if (u >= 0.66 && u < 0.7) { const k = (u - 0.66) / 0.04; y = p.up * (1 - k * k); hot = 1; } else if (u >= 0.7 && u < 0.82) y = 0; else if (u >= 0.82) { const k = (u - 0.82) / 0.18; y = p.up * k * k * (3 - 2 * k); }
+    p.root.position.set(p.c.x + (sh ? (Math.random() - 0.5) * 0.07 : 0), p.c.y + y, p.c.z + (sh ? (Math.random() - 0.5) * 0.07 : 0)); p.lamp.material.color.set(hot ? 0xff3a20 : 0xffd070); p.root.scale.y = u >= 0.7 && u < 0.74 ? 0.94 : 1;
+    const down = u >= 0.7 && (p.lastU ?? 0) < 0.7; p.lastU = u; if (down && d < 26) { audio.play('press'); if (d < 9) cam.shake = Math.max(cam.shake, 0.18); for (const s of [-1, 1]) dust(p.c.clone().add(new THREE.Vector3(Math.cos(p.yaw) * s * 2, 0.1, -Math.sin(p.yaw) * s * 2)), 2); }
+    if (!G.peaceful && u >= 0.665 && u < 0.84 && d < 5) { const dx = player.pos.x - p.c.x, dz = player.pos.z - p.c.z, lx = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw), lz = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw); if (Math.abs(lx) < p.hx + 0.3 && Math.abs(lz) < p.hz + 0.35 && player.pos.y + 1.5 > p.c.y + y && player.pos.y < p.c.y + y + 1.5) { const f = fwd(p.yaw), k = lz < 0 ? 1 : -1; hurtHero(player.pos.clone().addScaledVector(f, k)); player.pos.addScaledVector(f, -k * (p.hz + 1.25 - Math.abs(lz))); player.vel.x = player.vel.z = 0; /* out to the free space between two presses */ } }
+  }
+  // a new part of the place
+  for (const z of G.out.zones) if (z.n > G.zone && Math.hypot(player.pos.x - z.pos.x, player.pos.z - z.pos.z) < 6.5 && Math.abs(player.pos.y - z.pos.y) < 4) {
+    G.zone = z.n; if (z.n) banner(z.name, 'Del ' + (z.n + 1) + ' av 4'); say(z.say); $('mission').textContent = G.L.place.goal; audio.play('zone');
+  }
+  // the heart has been started
+  if (G.cine) {
+    const c = G.cine; c.t += dt; G.power.v = 0.12 + 0.88 * clamp((c.t - 0.9) / 2.6, 0, 1); if (c.t > 1 && c.t < 4 && Math.random() < dt * 5) cam.shake = Math.max(cam.shake, 0.12);
+    if (c.t >= c.dur) { G.cine = null; G.power.v = 1; G.open = true; const g = G.out.goal; g.mesh.root.visible = true; g.grow = 0; audio.play('check'); cam.pos.copy(player.pos).addScaledVector(fwd(cam.yaw), -7).add(new THREE.Vector3(0, 3.5, 0)); toast('Portalen är öppen'); }
+  }
+  const g = G.out.goal; if (g && g.grow !== undefined && g.grow < 1) { g.grow = Math.min(1, g.grow + dt * 1.6); const e = 1 + 2.7 * (g.grow - 1) ** 3 + 1.7 * (g.grow - 1) ** 2; g.mesh.root.scale.setScalar(Math.max(0.01, e)); }
+  // Dot talks
+  talkT -= dt; if (talkT <= 0) { if (talk.length) { const t = talk.shift(); $('say-text').textContent = t; $('say').classList.add('on'); talkT = 2.2 + t.length * 0.055; audio.play('dot'); } else $('say').classList.remove('on'); }
+}
+
 // ---------- hearts ----------
 function showHearts(pop) {
   $('hud-hearts').innerHTML = Array.from({ length: MAX_HP }, (_, i) => `<i class="${i < G.hp ? 'on' : ''}"></i>`).join('');
@@ -394,7 +438,7 @@ function showHearts(pop) {
 }
 // Hit by an enemy: loses a heart, is thrown back, and can't be hit again for a moment.
 function hurtHero(from) {
-  if (G.safe > 0 || G.done || G.fade > 0 || player.state === 'slam') return false;
+  if (G.safe > 0 || G.done || G.fade > 0 || G.cine || player.state === 'slam') return false;
   G.hp--; G.safe = 1.7; showHearts(true);
   const d = player.pos.clone().sub(from); d.y = 0; if (d.lengthSq() < 0.01) d.copy(fwd(player.yaw)).negate(); d.normalize();
   player.state = 'normal'; player.vel.set(d.x * 7.5, 6.5, d.z * 7.5); player.grounded = false; player.jumps = 2; player.hurtT = 0.42; player.attackT = 0; player.gliding = false;
@@ -452,7 +496,7 @@ function handleEvents() {
       case 'land':
         if (e.data.slam) {
           audio.play('slam'); cam.shake = 0.35; input.rumble(0.6, 0.8, 160);
-          dust(player.pos, 10); hitCrates(player.pos, 2.9, { slam: true }); if (!G.peaceful) G.enemies.hit(player.pos, 2.7, 2);
+          dust(player.pos, 10); hitCrates(player.pos, 2.9, { slam: true }); hitSwitches(player.pos, 1.8); if (!G.peaceful) G.enemies.hit(player.pos, 2.7, 2);
           if (e.data.collider && e.data.collider.crate) breakCrate(e.data.collider.crate, { slam: true });
         } else if (e.data.speed > 6) { audio.play('land'); dust(player.pos, 4); }
         break;
@@ -460,7 +504,7 @@ function handleEvents() {
       case 'hit': {
         const f = fwd(player.yaw);
         const c = player.pos.clone().addScaledVector(f, 0.95);
-        hitCrates(c, e.data.combo === 3 ? 1.9 : 1.45, {});
+        hitCrates(c, e.data.combo === 3 ? 1.9 : 1.45, {}); hitSwitches(c, 1.2);
         if (!G.peaceful && G.enemies.hit(c, e.data.combo === 3 ? 1.8 : 1.35, e.data.combo === 3 ? 2 : 1, player.pos)) { input.rumble(0.6, 0.3, 90); cam.shake = Math.max(cam.shake, 0.12); }
         break;
       }
@@ -500,7 +544,7 @@ function update(dt, inp) {
     if (G.fade <= 0) { G.respawned = false; $('fade').style.opacity = 0; }
   }
 
-  const frozen = G.done || (G.fade > 0.5);
+  const frozen = G.done || (G.fade > 0.5) || !!G.cine;
   const h = 1 / 120;
   const n = Math.max(1, Math.min(8, Math.round(dt / h)));
   for (let k = 0; k < n; k++) {
@@ -510,6 +554,7 @@ function update(dt, inp) {
     handleEvents();
   }
 
+  updatePlace(dt);
   // enemies, and the hero blinking after a hit
   player.alive = !frozen && G.fade <= 0; G.safe -= dt;
   if (!G.peaceful) G.enemies.update(Math.min(dt, 0.05), player);
@@ -618,7 +663,7 @@ function update(dt, inp) {
   const goal = G.out.goal;
   if (goal) {
     goal.mesh.swirl.rotation.z -= dt * 2.5; goal.mesh.ring.rotation.z += dt * 0.3;
-    if (!G.done && Math.hypot(player.pos.x - goal.pos.x, player.pos.z - goal.pos.z) < 2.4 && Math.abs(player.pos.y - goal.pos.y) < 3) finishLevel();
+    if (!G.done && G.open && Math.hypot(player.pos.x - goal.pos.x, player.pos.z - goal.pos.z) < 2.4 && Math.abs(player.pos.y - goal.pos.y) < 3) finishLevel();
   }
   for (const r of G.out.rings) { r.mesh.inner.rotation.z += dt * 3; }
   const ring = player.state === 'normal' && !G.done ? player.nearestRing(G.world) : null;
@@ -703,11 +748,14 @@ function updateCamera(dt, inp) {
   cam.look.lerp(target, 1 - Math.exp(-dt * 14));
   camera.position.copy(cam.pos);
   if (cam.shake > 0) { cam.shake -= dt; camera.position.add(new THREE.Vector3((Math.random() - 0.5) * cam.shake, (Math.random() - 0.5) * cam.shake, (Math.random() - 0.5) * cam.shake)); }
-  camera.lookAt(cam.look);
+  if (G.cine?.view) { // from beside Nilo, up at what is starting
+    const v = G.cine.view, k = clamp(G.cine.t / 1.6, 0, 1), e = k * k * (3 - 2 * k); camera.position.lerp(v.pos, e); const l = cam.look.clone().lerp(v.look, e); if (G.rocket && G.power.v > 0.5) l.y += Math.min(60, Math.max(0, G.rocket.position.y - G.out.heart.pos.y) * 0.8);
+    if (cam.shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * cam.shake, (Math.random() - 0.5) * cam.shake, 0)); camera.lookAt(l);
+  } else camera.lookAt(cam.look);
   // Tell the scenery where the hero is on screen, so that what is in the way can dissolve.
   camera.updateMatrixWorld(); renderer.getDrawingBufferSize(bufSize); heroAt.copy(player.pos); heroAt.y += 0.9;
   const away = -tmpV2.copy(heroAt).applyMatrix4(camera.matrixWorldInverse).z; heroAt.project(camera);
-  focusRes.value = bufSize.y; focus.value.set((heroAt.x * 0.5 + 0.5) * bufSize.x, (heroAt.y * 0.5 + 0.5) * bufSize.y, away, 3.2);
+  focusRes.value = bufSize.y; focus.value.set((heroAt.x * 0.5 + 0.5) * bufSize.x, (heroAt.y * 0.5 + 0.5) * bufSize.y, G.cine ? 0 : away, G.cine ? 1.2 : 3.2);
 }
 
 function finishLevel() {
@@ -762,7 +810,7 @@ function buildMap() {
     return `<button class="planet btn${locked ? ' locked' : ''}" data-i="${i}" ${locked ? 'aria-disabled="true"' : ''}>
       <span class="orb" style="background: radial-gradient(circle at 32% 30%, ${c(L.sky.horizon)}, ${c(L.pal.top)} 45%, ${c(L.pal.rock2 || L.pal.rock)} 100%)"></span>
       <span class="pname">${i + 1}. ${L.name}</span>
-      <span class="pblurb">${locked ? 'Låst: klara planeten före' : L.blurb}</span>
+      <span class="pblurb">${locked ? 'Låst: klara planeten före' : `<b>${L.place.title}.</b> ${L.place.goal}`}</span>
       <span class="pstats">${b ? `${b.crates}/${b.total} lådor${b.gear ? ' · stjärnkugge' : ''}` : ''}</span>
     </button>`;
   }).join('');
@@ -923,7 +971,7 @@ window.__game = { renderer, composer, auto, setLevel, get level() { return level
   step(frames = 1, inp = {}, dt = 1 / 60) { for (let i = 0; i < frames; i++) update(dt, { ...noInput, ...inp }); },
   render() { render(); },
   frame() { frame(); },
-  warnings(i) { const sc = new THREE.Scene(); const b = new Builder(sc, LEVELS[i], tex, LEVELS[i].seed); LEVELS[i].script(b); extendLevel(b, LEVELS[i]); b.finish(); dispose(sc); return { warnings: b.warnings, route: b.route.length, crates: b.out.crates.length, gear: !!b.out.gear, goal: !!b.out.goal, length: Math.round(b.mainLength), checkpoints: b.out.checkpoints.length }; },
+  warnings(i) { const sc = new THREE.Scene(); const b = new Builder(sc, LEVELS[i], tex, LEVELS[i].seed); LEVELS[i].script(b); b.finish(); dispose(sc); return { warnings: b.warnings, squeezed: b.squeezed.length, zones: b.zones.length, route: b.route.length, crates: b.out.crates.length, gear: !!b.out.gear, goal: !!b.out.goal, length: Math.round(b.mainLength), checkpoints: b.out.checkpoints.length }; },
   setCam(eye, target) { focus.value.w = 0; camera.position.set(...eye); camera.lookAt(...target); G.sky.position.copy(camera.position); },
   showMap, mode: () => mode, cam,
   async bot(i, kinds, trace) { const m = await import('./bot.js'); PEACE = true; try { return await m.runBot(window.__game, i, kinds, trace); } finally { PEACE = false; } },

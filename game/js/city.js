@@ -23,6 +23,8 @@ export function buildCity(b) {
       samples.push({ x: c.a.x + (c.b.x - c.a.x) * t, z: c.a.z + (c.b.z - c.a.z) * t, y: c.a.y + (c.b.y - c.a.y) * t, hw: Math.max(c.hw, c.kind === 'rail' ? 9 : 2) });
     }
   }
+  // what the story keeps free for its own towers
+  for (const k of b.keep) samples.push({ x: k.x, z: k.z, y: b.p.y, hw: k.r });
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const s of samples) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); }
   const cxm = (x0 + x1) / 2, czm = (z0 + z1) / 2, span = Math.max(x1 - x0, z1 - z0) / 2;

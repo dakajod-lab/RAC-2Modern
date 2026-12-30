@@ -98,18 +98,31 @@ Varje planet bygger på en enda egen idé som går att säga i en mening, och al
 Verken längs vägen (`js/grand.js`) placeras efter lådorna, aldrig närmare vägen än sin egen storlek,
 och ändrar inget i själva banan. Det som ändå hamnar mellan kameran och Nilo löses upp.
 
+## Berättelserna: varje bana är en plats
+
+Från början var banorna mest vägar genom vackra landskap. Nu är varje bana en plats där folk har byggt något,
+och där något har stannat. Det styr både hur banan ser ut och vad man gör i den (`js/stories.js`).
+
+- **Ett uppdrag i en mening.** Det sägs av Dot i början och står kvar på skärmen.
+- **Fyra delar** med namnskylt, egen planlösning och egna byggnader bredvid vägen. Dot säger något i varje del.
+  De tre första avslutas med en gård full av lådor.
+- **Planen följer platsen.** I robotfabriken går man från skrotgården genom smältverkets pressar till det löpande
+  bandet. I gruvan åker man ner och sedan vagn på räls. I tefabriken åker man tekopp.
+- **Hallar man går in i**, inredda efter platsen: jästkar, robotarmar, maneter i glasrör, inspelningsstudior.
+- **Ett slut som händer.** Sist står platsens hjärta. Tre slag med hammaren, kameran backar, och kvarnen snurrar,
+  valen kommer, robotarna vinkar eller raketen lyfter. Sedan öppnas portalen.
+
+Fyra platser slutar i ett torn som man klättrar runt: kvarnen, kitteln, fyren och masten. De andra slutar på en stor
+platta framför det som ska starta. Alla berättelser, namn och byggnader är påhittade här.
+
 ## Vad Nilo & Dot gör av det
 
 - **Tio planeter**, var och en med egen himmel, ljus, färgpalett, natur, partiklar och musik.
-- **Varje bana är ett kort manus** i `js/levels.js`, till exempel
-  `ground(14, 8).crates('w3').gap(3).ground(10, 7)`. Byggaren i `js/builder.js` går framåt som en
-  sköldpadda och lägger ut mark, luckor, ramper, trappor, rörliga plattor, hissar, snurrande
-  skivor, räls, ringar och studsplattor. Sedan klär den kanterna med planetens natur och bygger
-  bakgrunden runt vägen.
-- **Långa banor.** Efter det handskrivna början lägger `js/generator.js` till tre akter av delar
-  som planeten har: löpsträckor, hoppserier, räls, ringar, hissar och så vidare. Byggaren håller
-  reda på utrymmet varje del tar, och generatorn svänger när vägen framåt skulle krocka med något
-  som redan finns. Varje akt slutar med en lådgård och en kontrollpunkt.
+- **Varje del är en kort plan** i `js/stories.js`, till exempel `'hall', 'belt', 'press:3', 'floor:w4', 'door'`.
+  `js/generator.js` läser planen ord för ord och byggaren i `js/builder.js` går framåt som en sköldpadda och lägger ut
+  mark, luckor, ramper, rörliga plattor, hissar, räls, ringar, hallar, band, pressar och farkoster. Byggaren håller reda
+  på utrymmet varje del tar, och vägen svänger efter några delar och när något står i vägen. Sedan kläs kanterna med
+  planetens natur, och landskapet byggs runt vägen.
 - **Ett landskap, inte en korridor.** `js/terrain.js` lägger ett höjdfält under hela planeten.
   Bredvid vägen finns en plan kant i vägens höjd, sedan antingen en klippa upp till en platå eller
   ett stup ner i en ravin. Under varje lucka, räls, ring och rörlig platta är marken bortskuren, så
@@ -167,6 +180,8 @@ Det tyngsta var inte webbläsaren utan arbetet per bildpunkt. Det här gjorde me
   Himlen ritas sist.
 - **Enklare ljus på avstånd.** Rutor långt bort får ett enklare material som ser nästan likadant ut.
 - **Inga riktiga lampor.** Kontrollpunkternas lampor räknades på varje bildpunkt även när de var släckta. Nu är de glorior.
+- **Smått som rör sig ritas inte på håll.** Robotarmar, varor på band och maskindelar försvinner först när de är så långt
+  bort att det knappt märks.
 - **Bildpunkterna har ett tak** för varje nivå, och skuggorna ritas om varannan bild utom på högsta nivån.
 
 I mätningar utan grafikkort på tre planeter (Vindhem, Aurelia och Neonia), i samma upplösning, tar nivån hög ungefär en fjärdedel till en tredjedel av tiden det tog förut.

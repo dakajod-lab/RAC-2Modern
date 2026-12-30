@@ -17,11 +17,17 @@ export function makeTerrain(b, quality = 'high') {
   const cell = quality === 'high' ? 4 : 6;
   // Samples along the route, every 2 m.
   const samples = [];
-  for (const c of b.capsules) {
+  for (const [ci, c] of b.capsules.entries()) {
+    if (c.kind === 'lift') continue; // straight up: nothing to cut
+    // Under laid floors the land lies lower, and rises to meet the piece before and after if that is land.
+    const free = (q) => q && !q.built && WALK.has(q.kind), len0 = c.a.distanceTo(c.b), before = free(b.capsules[ci - 1]), after = free(b.capsules[ci + 1]), base = b.organic ? 0 : 0.3;
+    const prev = b.capsules[ci - 1], rise = c.built && prev && !WALK.has(prev.kind) ? c.a.y - prev.a.y : 0;
+    // up on a ledge the land is a slope below, not a wall
+    const drop = (t) => { if (rise > 3.5) return 1.5 + (rise - 0.5) * (1 - t * 0.6); if (!c.built) return base; let d = 1.5; if (before) d = Math.min(d, 0.35 + t * len0 * 0.3); if (after) d = Math.min(d, 0.35 + (1 - t) * len0 * 0.3); return Math.max(base, d); };
     const n = Math.max(1, Math.ceil(c.a.distanceTo(c.b) / 2));
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      samples.push({ x: c.a.x + (c.b.x - c.a.x) * t, z: c.a.z + (c.b.z - c.a.z) * t, y: c.a.y + (c.b.y - c.a.y) * t, hw: c.hw, walk: WALK.has(c.kind) });
+      samples.push({ x: c.a.x + (c.b.x - c.a.x) * t, z: c.a.z + (c.b.z - c.a.z) * t, y: c.a.y + (c.b.y - c.a.y) * t, hw: c.hw, walk: WALK.has(c.kind), dy: drop(t) });
     }
   }
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -86,7 +92,7 @@ export function makeTerrain(b, quality = 'high') {
       let dw = Infinity, yw = 0, da = Infinity, ya = 0;
       for (const s of list) {
         const d = Math.hypot(s.x - x, s.z - z);
-        if (s.walk) { const e = d - s.hw; if (e < dw) { dw = e; yw = s.y; } }
+        if (s.walk) { const e = d - s.hw; if (e < dw) { dw = e; yw = s.y - s.dy; } }
         else if (d < da) { da = d; ya = s.y; }
       }
       ref[k] = routeH(x, z);

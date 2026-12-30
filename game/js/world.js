@@ -13,6 +13,8 @@ export class World {
     this.checkpoints = [];
     this.nuts = [];
     this.updaters = [];
+    this.winds = []; // columns of rising air: {x, z, r, y0, y1, v}
+    this.hero = null; // whoever vehicles wait for
     this.killY = -30;
   }
 

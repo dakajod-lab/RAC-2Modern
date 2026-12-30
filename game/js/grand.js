@@ -154,16 +154,22 @@ const SETS = {
   station: { arch: ringGate, list: [[globeBeside, 6.5], [observatoryBeside, 6.5], [orreryBeside, 10], [globeBeside, 6.5]] },
 };
 
+// Pieces by name, for the stories.
+const BY_NAME = { dandelionTree: [dandelionTree, 5], boatHome: [boatHome, 6.5], pinwheelTower: [pinwheelTower, 5], seedBoat: [seedBoat, 7], coralGiant: [coralGiant, 5], shellOnRock: [shellOnRock, 7.5], fanGiant: [fanGiant, 6], wreck: [wreck, 13], lanternGiant: [lanternGiant, 6], kettleOnRock: [kettleOnRock, 8], cupGiant: [cupGiant, 7], waveBeside: [waveBeside, 0], stoveOnRock: [stoveOnRock, 6.5], pineGiant: [pineGiant, 5], gearBeside: [gearBeside, 10], crucibleBeside: [crucibleBeside, 8], urchinOnRock: [urchinOnRock, 7], anemoneGiant: [anemoneGiant, 6], crystalGiant: [crystalGiant, 5], geodeOnRock: [geodeOnRock, 8], globeBeside: [globeBeside, 6.5], orreryBeside: [orreryBeside, 10], observatoryBeside: [observatoryBeside, 6.5] };
+const ROOM = { seedSilo: 5, gantry: 9, digTent: 6, scaffold: 4.5, digger: 6, hullRib: 8, engineBell: 8, barrels: 5.5, brewHouse: 6.5, snowcat: 5.5, weatherMast: 4, balloonStation: 4, scrapHeap: 6, furnace: 5.5, tanks: 6, giantRobot: 7, radar: 5, submarine: 7, tankDome: 6, headframe: 6, drillMachine: 7, orePile: 5.5, dockedShip: 11, controlTower: 5, containers: 6.5, spots: 3 };
+const resolve = (x) => (typeof x === 'string' ? BY_NAME[x] : [x, ROOM[x.name] ?? 6]);
+
 export function grandPieces(b) {
   const set = SETS[b.biome.id]; if (!set) return;
+  const zoneOf = (ci) => { let z = null; for (const q of b.zones) if (ci >= q.from) z = q; return z; };
   const rnd = rng(b.biome.seed * 71 + 13), T = b.terrain, S = [], ground = (x, z) => { const h = T.height(x, z); return Number.isFinite(h) ? Math.max(h, b.floorY - 0.5) : b.floorY; };
-  for (const c of b.capsules) { const n = Math.max(1, Math.ceil(c.a.distanceTo(c.b) / 2)); for (let i = 0; i <= n; i++) { const p = c.a.clone().lerp(c.b, i / n); S.push({ p, hw: Math.max(c.hw, c.kind === 'rail' ? 3 : 1.5), yaw: Math.atan2(c.b.x - c.a.x, c.b.z - c.a.z), kind: c.kind }); } }
+  for (const [ci, c] of b.capsules.entries()) { const zn = zoneOf(ci), n = Math.max(1, Math.ceil(c.a.distanceTo(c.b) / 2)); for (let i = 0; i <= n; i++) { const p = c.a.clone().lerp(c.b, i / n); S.push({ p, hw: Math.max(c.hw, c.kind === 'rail' ? 3 : 1.5), yaw: Math.atan2(c.b.x - c.a.x, c.b.z - c.a.z), kind: c.kind, zone: zn }); } }
   const clear = (x, z) => { let d = 1e9; for (const s of S) d = Math.min(d, Math.hypot(s.p.x - x, s.p.z - z) - s.hw); return d; };
-  const spots = (b.settleSpots ||= []).map((q) => ({ x: q.x, z: q.z, r: 9 })); let arches = 0, pieces = 0;
+  const spots = (b.settleSpots ||= []).map((q) => ({ x: q.x, z: q.z, r: 9 })); for (const k of b.keep) { spots.push(k); b.settleSpots.push({ x: k.x, y: 0, z: k.z }); } let arches = 0, pieces = 0;
   // Arches first: on straight ground, well apart, with room for the legs.
   const taken = [];
   for (const a of b.areas) {
-    if (a.kind !== 'ground' || a.round || a.hz < 5 || taken.some((q) => Math.hypot(q.cx - a.cx, q.cz - a.cz) < 62)) continue;
+    const zi = b.areaZone(a); if (a.kind !== 'ground' || a.built || a.round || a.hz < 5 || (zi && !zi.arch) || taken.some((q) => Math.hypot(q.cx - a.cx, q.cz - a.cz) < (zi?.archEvery ?? 62))) continue;
     const w = Math.max(a.hx + 2.4, 7.2), c = Math.cos(a.yaw), s = Math.sin(a.yaw), A = (x, y, z) => [a.cx + x * c + z * s, a.y + y, a.cz - x * s + z * c], len = Math.min(a.hz * 2, 26);
     const legs = [-1, 1].flatMap((k) => [-0.4, 0, 0.4].map((t) => A(k * w * 1.1, 0, t * len)));
     if (legs.some((q) => clear(q[0], q[2]) < 1.2)) continue;
@@ -174,14 +180,14 @@ export function grandPieces(b) {
   let i = Math.floor(rnd() * set.list.length), walked = 0, side = 1, last = null;
   for (const s of S) {
     walked += last ? Math.min(6, last.distanceTo(s.p)) : 0; last = s.p; if (walked < (b.quality === 'high' ? 13 : 19)) continue;
-    const [piece, r0] = set.list[i % set.list.length], wave = piece === waveBeside; let done = false;
+    const list = s.zone?.dress ? s.zone.dress.map(resolve) : set.list, [piece, r0] = list[i % list.length], wave = piece === waveBeside; let done = false;
     for (let t = 0; t < 7 && !done; t++) {
       const sd = t % 2 ? -side : side; let r = r0, sc = 1; if (wave) { sc = 1.7 + rnd() * 1.3; r = sc * 4.4; }
       const D = s.hw + r + 2.5 + rnd() * (6 + t * 3), x = s.p.x + Math.cos(s.yaw) * sd * D, z = s.p.z - Math.sin(s.yaw) * sd * D, y = ground(x, z);
       if (y > s.p.y + 3 || clear(x, z) < r + 1.2 || spots.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + r + 1.5) || taken.some((q) => Math.hypot(q.cx - x, q.cz - z) < 13 + r)) continue;
       if (wave && [-1, 1].some((k) => clear(x + Math.sin(s.yaw) * k * sc * 4.6, z + Math.cos(s.yaw) * k * sc * 4.6) < sc * 3)) continue;
       const yaw = Math.atan2(s.p.x - x, s.p.z - z); let gy = y; if (wave) { gy = Math.max(y, s.p.y - 5 - sc * 2); if (gy > y + 1) continue; }
-      piece(b, { x, y: gy, z, ry: s.p.y, yaw, s: sc }, rnd); spots.push({ x, z, r }); b.settleSpots.push({ x, y, z }); pieces++; done = true; side = -sd;
+      b.nearby(x, z, 150, () => piece(b, { x, y: gy, z, ry: s.p.y, yaw, s: sc }, rnd)); spots.push({ x, z, r }); b.settleSpots.push({ x, y, z }); pieces++; done = true; side = -sd;
     }
     if (done) walked = 0; else walked -= 4; i++;
   }

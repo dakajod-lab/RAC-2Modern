@@ -6,6 +6,8 @@ import { Batch, makeMaterials, seeThrough } from './batch.js';
 import { World, makeMover, makeRail } from './world.js';
 import { islandGeo, island, slab, geo, roundBox } from './props.js';
 import { paint } from './batch.js';
+import { installPlaces } from './places.js';
+import { RIDES, TRACKS, back } from './stories.js';
 import { makeCrateMesh, makeCheckpoint, makeGoal, makeRing, makeRailMesh, makeStarGear, makeShip, makeNut } from './models.js';
 import { P } from './player.js';
 import { makeTerrain } from './terrain.js';
@@ -42,13 +44,14 @@ export class Builder {
     this.reserved = [];
     this.warnings = [];
     this.route = [];
-    this.out = { crates: [], checkpoints: [], rings: [], rails: [], movers: [], spinners: [], nuts: [], hints: [], goal: null, gear: null, start: null, animated: [] };
+    this.out = { crates: [], checkpoints: [], rings: [], rails: [], movers: [], spinners: [], nuts: [], hints: [], goal: null, gear: null, start: null, animated: [], presses: [], switches: [], doors: [], rides: [], heart: null, zones: [] };
     this.dynMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
     this.dynMatSmooth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
     this.seg = 0;
     this.deco = rng(seed * 7 + 3); // for decoration that must not change where the crates end up
     this.windmills = [];
     this.capsules = [];
+    this.keep = []; this.halls = []; this.zones = []; this.power = { v: 0.12 }; this.eye = null;
     this.live = []; this.lod = new Lod(seeThrough); // things that move on their own
     this.pillars = []; // rock pieces and metal decks, which get something to stand on in finish()
     this.piers = [];
@@ -59,7 +62,7 @@ export class Builder {
   }
 
   // Keep track of the space each piece takes, so new pieces don't run into old ones.
-  addCapsule(a, b, hw, kind) { this.capsules.push({ a: a.clone(), b: b.clone(), hw, kind }); }
+  addCapsule(a, b, hw, kind) { this.capsules.push({ a: a.clone(), b: b.clone(), hw, kind, built: !!this._built }); this._built = false; }
 
   // Would a straight piece from p along yaw, length len, half width hw, rising dy, stay clear?
   fits(p, yaw, len, hw, dy = 0, skip = 2) {
@@ -100,8 +103,19 @@ export class Builder {
   // A piece of solid ground, shaped like this planet's style.
   addGround(c, len, w, opts = {}) {
     const y = this.p.y, depth = opts.depth || (this.organic ? 3 + w * 0.4 : 1.4);
-    const area = { cx: c.x, cz: c.z, y, yaw: this.yaw, hx: w / 2, hz: len / 2, kind: opts.kind || 'ground', round: !!opts.round };
-    if (opts.bridge && this.pal.bridge === 'rope') {
+    const area = { cx: c.x, cz: c.z, y, yaw: this.yaw, hx: w / 2, hz: len / 2, kind: opts.kind || 'ground', round: !!opts.round, built: !!opts.built, hall: !!opts.hall, at: this.capsules.length };
+    if (opts.built) {
+      // laid by the people of the place: plates in their own colours
+      const fp = this.st.floor, d = 0.9; this._built = true;
+      if (opts.round) {
+        const r = w / 2; this.B.add(paint(new THREE.CylinderGeometry(r, r * 0.9, d, 36), (col, px, py, pz, ny) => col.set(ny > 0.7 ? fp.top : fp.rock)), 'deck', mat([c.x, y - d / 2, c.z]), 0xffffff, 0.02);
+        this.B.add(new THREE.TorusGeometry(r - 0.06, 0.12, 6, 44), 'metal', mat([c.x, y - 0.02, c.z], [Math.PI / 2, 0, 0]), fp.trim); if (fp.light) this.B.add(new THREE.TorusGeometry(r - 0.5, 0.05, 5, 44), 'glow', mat([c.x, y + 0.02, c.z], [Math.PI / 2, 0, 0]), fp.light);
+        this.world.cyl(c.x, c.z, r, y - d, y); if (!opts.noLeg) this.piers.push([c.x, c.z, Math.min(r * 0.45, 1.6), y - d]);
+      } else {
+        slab(this.B, c.x, y, c.z, w / 2, len / 2, this.yaw, d, opts.bare ? { ...fp, seams: null, light: null } : fp, this.rnd); this.world.box(c.x, c.z, w / 2, len / 2, this.yaw, y - d, y, opts.belt ? { belt: opts.belt } : {});
+        for (const k of len > 16 ? [-0.3, 0.3] : [0]) { const q = c.clone().addScaledVector(this.F(), k * len); this.piers.push([q.x, q.z, Math.min(w * 0.22, 1.8), y - d]); }
+      }
+    } else if (opts.bridge && this.pal.bridge === 'rope') {
       // A hanging bridge of planks and rope, on wooden posts.
       this.ropeBridge(c, w, len, y);
       this.world.box(c.x, c.z, w / 2, len / 2, this.yaw, y - 0.5, y);
@@ -621,9 +635,9 @@ export class Builder {
     return this;
   }
 
-  goal() {
+  goal(at = null) {
     const a = this.last;
-    const q = V(a.cx, a.y, a.cz);
+    const q = at || V(a.cx, a.y, a.cz);
     const g = makeGoal(this.tex);
     g.root.position.copy(q);
     g.root.rotation.y = a.yaw;
@@ -654,7 +668,7 @@ export class Builder {
       this.supports();
     }
     for (const a of this.areas) {
-      if (a.kind === 'ramp') continue;
+      if (a.kind === 'ramp' || a.built) continue;
       const f = fwd(a.yaw), r = right(a.yaw);
       const count = Math.round((a.round ? a.hx * 1.4 : a.hz * 0.8) * (b.density || 1));
       for (let i = 0; i < count; i++) {
@@ -796,3 +810,9 @@ export function landscape(b, rnd) {
   }
   b.B.far = false;
 }
+
+installPlaces(Builder);
+Object.defineProperty(Builder.prototype, 'vehicles', { get: () => RIDES });
+Object.defineProperty(Builder.prototype, 'tracks', { get: () => TRACKS });
+Builder.prototype.areaZone = function (a) { let z = null; for (const q of this.zones) if (a.at >= q.from) z = q; return z; };
+Builder.prototype.lookBack = function (q, d, up, side, look) { return back(this, q, d, up, side, look); };

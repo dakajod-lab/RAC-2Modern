@@ -339,6 +339,7 @@ export function starLamp(B, x, y, z, s, light = 0xffd070, post = 0x2f3a5a) {
 
 // ---------- Aurelia: a painted cup with a saucer and a handle ----------
 const cupGeo = () => once('teacup', () => paint(new THREE.LatheGeometry([[0.0, 0], [0.5, 0], [0.57, 0.04], [0.5, 0.08], [0.7, 0.22], [0.85, 0.45], [0.94, 0.72], [1, 1], [0.92, 1], [0.82, 0.86], [0, 0.84]].map(([a, h]) => new THREE.Vector2(a, h)), 22), (c, x, y, z) => { const a = Math.atan2(x, z), r = Math.hypot(x, z); if (y > 0.83 && r < 0.84) c.setRGB(0.3, 0.2, 0.14); else if (y > 0.97) c.setRGB(0.85, 0.62, 0.2); else if ((y > 0.5 && y < 0.62) || (y > 0.7 && y < 0.95 && Math.sin(a * 11) > 0.1)) c.setRGB(0.05, 0.1, 0.42); else c.setRGB(0.95, 0.92, 0.86); }));
+export const cupBody = () => cupGeo();
 export function cup(B, x, y, z, r, h, rnd) {
   B.add(cupGeo(), 'gloss', mat([x, y, z], [0, rnd() * 6, 0], [r, h, r]), 0xffffff); const a = rnd() * 6.283, p = (o, v) => [x + Math.sin(a) * o * r, y + v * h, z + Math.cos(a) * o * r];
   B.add(limb([p(0.84, 0.85), p(1.3, 0.84), p(1.4, 0.55), p(0.72, 0.26)], 0.1 * r, 0.09 * r, { segs: 8, sides: 5 }), 'gloss', null, 0x2747a6);
