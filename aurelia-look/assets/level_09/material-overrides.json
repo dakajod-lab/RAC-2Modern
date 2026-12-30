@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "presets": {
+    "aurelia-awning": {
+      "type": "lit",
+      "shading": "standard",
+      "surface": {
+        "roughness": 0.9,
+        "reflectivity": 0.04
+      }
+    },
+    "aurelia-brass": {
+      "type": "lit",
+      "shading": "standard",
+      "surface": {
+        "roughness": 0.3,
+        "reflectivity": 0.04,
+        "metallic": 1.0
+      }
+    },
+    "aurelia-canal": {
+      "type": "lit",
+      "shading": "standard",
+      "surface": {
+        "roughness": 0.82,
+        "reflectivity": 0.04
+      }
+    },
+    "aurelia-garden": {
+      "type": "foliage",
+      "shading": "foliage",
+      "surface": {
+        "roughness": 0.85,
+        "reflectivity": 0.04
+      },
+      "foliage": {
+        "transmission": 0.3,
+        "thickness": 0.8,
+        "normal_bend": 0.1
+      }
+    },
+    "aurelia-glass": {
+      "type": "glass-lit",
+      "shading": "standard",
+      "surface": {
+        "roughness": 0.06,
+        "reflectivity": 0.04
+      },
+      "reflection": {
+        "strength": 1.0,
+        "tint": [
+          1,
+          1,
+          1
+        ],
+        "opacity": 1.0
+      },
+      "glass": {
+        "transmission": 0.6,
+        "tint": [
+          0.62,
+          0.9,
+          0.92
+        ]
+      }
+    },
+    "aurelia-lantern": {
+      "type": "lit",
+      "shading": "standard",
+      "surface": {
+        "roughness": 0.5,
+        "reflectivity": 0.04
+      },
+      "emission": {
+        "use_base_texture": true,
+        "runtime_intensity": 3.0,
+        "bake_intensity": 2.0
+      }
+    },
+    "aurelia-metal_dark": {
+      "type": "lit",
+      "shading": "standard",
+      "surface": {
+        "roughness": 0.42,
+        "reflectivity": 0.04,
+        "metallic": 0.85
+      }
+    },
+    "aurelia-paving": {
+      "type": "lit",
+      "shading": "standard",
+      "surface": {
+        "roughness": 0.78,
+        "reflectivity": 0.04
+      }
+    },
+    "aurelia-platinum": {
+      "type": "lit",
+      "shading": "standard",
+      "surface": {
+        "roughness": 0.14,
+        "reflectivity": 0.04,
+        "metallic": 1.0
+      }
+    },
+    "aurelia-porcelain": {
+      "type": "lit",
+      "shading": "standard",
+      "surface": {
+        "roughness": 0.3,
+        "reflectivity": 0.05
+      }
+    },
+    "aurelia-solar": {
+      "type": "lit",
+      "shading": "standard",
+      "surface": {
+        "roughness": 0.16,
+        "reflectivity": 0.06,
+        "metallic": 0.25
+      }
+    },
+    "aurelia-water": {
+      "type": "lit",
+      "shading": "water",
+      "surface": {
+        "roughness": 0.18,
+        "reflectivity": 0.02
+      },
+      "reflection": {
+        "strength": 1.0
+      }
+    }
+  },
+  "overrides": [
+    {
+      "id": "aurelia-awning",
+      "name": "Aurelia awning",
+      "match": {
+        "texture_rgba_sha256": "f6b9283682efd79be8141f630d587f9391785398fa0caed0a2f92bf37960a66e"
+      },
+      "material": "aurelia-awning"
+    },
+    {
+      "id": "aurelia-brass",
+      "name": "Aurelia brass",
+      "match": {
+        "texture_rgba_sha256": "47726d3b293484bc9e09491be9ba9d504f952e7f642d4b616644cf4aec7d6c84"
+      },
+      "material": "aurelia-brass"
+    },
+    {
+      "id": "aurelia-canal",
+      "name": "Aurelia canal",
+      "match": {
+        "texture_rgba_sha256": "dcd0689976bb2eaefd281a3f0825dc4da5ecb798a8b15c0b5f533c1465877709"
+      },
+      "material": "aurelia-canal"
+    },
+    {
+      "id": "aurelia-garden",
+      "name": "Aurelia garden",
+      "match": {
+        "texture_rgba_sha256": "f046227d0a44ae4b2cecfaecca4caaaf691fca592372e9b0ca017bb021e0b8c9"
+      },
+      "material": "aurelia-garden"
+    },
+    {
+      "id": "aurelia-glass",
+      "name": "Aurelia glass",
+      "match": {
+        "texture_rgba_sha256": "97ca05a910941c4cf35fcea13901d546768ea8a3a1f476cc0cfd9d69a199d5d0"
+      },
+      "material": "aurelia-glass"
+    },
+    {
+      "id": "aurelia-lantern",
+      "name": "Aurelia lantern",
+      "match": {
+        "texture_rgba_sha256": "8da10a52f1974ec203b2c580ae40624cf1edb76455dfeec6fb9d6a82046e187e"
+      },
+      "material": "aurelia-lantern"
+    },
+    {
+      "id": "aurelia-metal_dark",
+      "name": "Aurelia metal dark",
+      "match": {
+        "texture_rgba_sha256": "837e11f16792312bb9ccb9dba654e0b3d0b405231f58115c8045c4719622e8b1"
+      },
+      "material": "aurelia-metal_dark"
+    },
+    {
+      "id": "aurelia-paving",
+      "name": "Aurelia paving",
+      "match": {
+        "texture_rgba_sha256": "11e69f7b5ef3c2dd4a238dcd4002c4e1242ba9586bf48923ef1e1b310a54e810"
+      },
+      "material": "aurelia-paving"
+    },
+    {
+      "id": "aurelia-platinum",
+      "name": "Aurelia platinum",
+      "match": {
+        "texture_rgba_sha256": "39dce71192b9a81d6abcf03f4ef73b027fd838a53b307be54474cbb5ae0b194c"
+      },
+      "material": "aurelia-platinum"
+    },
+    {
+      "id": "aurelia-porcelain",
+      "name": "Aurelia porcelain",
+      "match": {
+        "texture_rgba_sha256": "ddf6da2d4d94f5fa1f08386c7989f00a26ec30adb712bbfa2ea36b1a10065276"
+      },
+      "material": "aurelia-porcelain"
+    },
+    {
+      "id": "aurelia-solar",
+      "name": "Aurelia solar",
+      "match": {
+        "texture_rgba_sha256": "0d109bb2f1947a8ac8e588b626b25dff49bb45178b6e16a4e446a13e781acd0a"
+      },
+      "material": "aurelia-solar"
+    },
+    {
+      "id": "aurelia-water",
+      "name": "Aurelia water",
+      "match": {
+        "texture_rgba_sha256": "7de0b538ba3a1f5ffdd7ace2cf8bd57aad985fe47bfcf55809bffb13e4b378bf"
+      },
+      "material": "aurelia-water"
+    }
+  ]
+}

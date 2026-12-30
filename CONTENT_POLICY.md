@@ -22,6 +22,8 @@ these rules on every push and pull request.
   may name `textures/terrain_0091.png` or a texture's hash, and a pack may record the hashes
   OpenRAC's import writes (`editor/MODDING.md` in OpenRAC).
 - **Numbers learned by looking**, such as a light's position or a material's roughness.
+- **Shared maps** (`.openrac-map`) made by OpenRAC Editor's **Share Map**. They hold only the
+  map's own bytes, and rebuild the rest from each player's disc.
 
 ## Provenance
 
